@@ -39,6 +39,8 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/app.js` | Pantallas |
 | `js/cartas.js` | Dibujo de las cartas en SVG |
 | `js/sonido.js` | Efectos y música, generados con Web Audio |
+| `js/chat.js` | Chat y bocadillos de cada jugador |
+| `js/fondo.js` | Mármol animado con WebGL |
 | `js/animaciones.js` | Barajar, repartir, volar cartas y lluvia de billetes |
 
 Pruebas: `npm test` (Node 20 o posterior).

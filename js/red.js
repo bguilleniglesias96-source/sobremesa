@@ -25,7 +25,7 @@ export function salaGuardada(codigo) {
 const olvidarSala = () => { try { sessionStorage.removeItem(GUARDADA); } catch { /* nada */ } };
 
 // Ambos lados ofrecen lo mismo: { enviar(accion), salir() }
-export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado }) {
+export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, alHablar, alCharla }) {
   const enlaces = new Map(); // conexión -> { id, visto }
   let sala = null;
   let yo = null;
@@ -42,12 +42,18 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado }) 
     if (yo) alVer(sala.vista(yo));
   };
 
+  const repetir = (m) => {
+    for (const [con, e] of enlaces) if (e.id && con.open) con.send({ t: 'chat', m });
+    alHablar(m);
+  };
+
   const datos = salaGuardada(codigo);
   sala = datos
-    ? Sala.recuperar(datos, { alCambiar: difundir })
-    : new Sala({ codigo, juego, alCambiar: difundir });
+    ? Sala.recuperar(datos, { alCambiar: difundir, alHablar: repetir })
+    : new Sala({ codigo, juego, alCambiar: difundir, alHablar: repetir });
   yo = sala.entrar(token, nombre).id;
   difundir();
+  alCharla(sala.charla);
 
   let peer;
   const abrir = () => {
@@ -66,6 +72,7 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado }) 
           e.id = r.id;
           enlaces.set(con, e);
           difundir();
+          con.send({ t: 'charla', l: sala.charla });
         } else if (m.t === 'accion' && e.id) sala.recibir(e.id, m.a);
         else if (m.t === 'adios' && e.id) { enlaces.delete(con); sala.salir(e.id); }
         else if (m.t === 'ping') con.send({ t: 'pong' });
@@ -118,7 +125,7 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado }) 
   };
 }
 
-export function serInvitado({ codigo, token, nombre, alVer, alEstado, alFuera }) {
+export function serInvitado({ codigo, token, nombre, alVer, alEstado, alHablar, alCharla, alFuera }) {
   let peer;
   let con;
   let cerrado = false;
@@ -155,6 +162,8 @@ export function serInvitado({ codigo, token, nombre, alVer, alEstado, alFuera })
         if (!vigente()) return;
         visto = Date.now();
         if (m?.t === 'vista') { dentro = true; fallos = 0; alEstado('lista'); alVer(m.v); }
+        if (m?.t === 'chat') alHablar(m.m);
+        if (m?.t === 'charla') alCharla(m.l);
         if (m?.t === 'fuera') fin(m.motivo);
       });
       c.on('close', () => { if (vigente()) reintentar(); });

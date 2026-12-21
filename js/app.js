@@ -5,6 +5,8 @@ import { COLORES, CARTAS_INICIALES } from './ultima.js';
 import { COLOR, sprite, joya, dibujar, DORSO } from './cartas.js';
 import { limpiar, caja, volar, repartir, cartel, flotar, lluvia, quieto } from './animaciones.js';
 import { activo, alternar, ambientar, tocar, vibrar } from './sonido.js';
+import { animarFondo } from './fondo.js';
+import { abrirChat, cerrarChat, colocar, conectarChat, ponerCharla, porLeer, recibirMensaje, soyYo } from './chat.js';
 
 document.body.insertAdjacentHTML('afterbegin', sprite());
 const app = document.getElementById('app');
@@ -56,7 +58,9 @@ const ICONOS = {
 };
 const interruptor = (cual) => `<button class="icono" data-hacer="${cual}" aria-pressed="${activo[cual]}" aria-label="${cual === 'musica' ? 'Música' : 'Sonidos y vibración'}">
   <svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[cual]}${activo[cual] ? '' : '<path class="tacha" d="M3 3 21 21"/>'}</svg></button>`;
-const mandos = () => `<span class="mandos">${interruptor('musica')}${interruptor('efectos')}</span>`;
+const botonChat = () => `<button class="icono" data-hacer="chat" aria-label="Chat${porLeer() ? `, ${porLeer()} sin leer` : ''}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4Z"/></svg>${porLeer() ? `<b class="sin-leer">${Math.min(porLeer(), 9)}</b>` : ''}</button>`;
+const mandos = () => `<span class="mandos">${vista ? botonChat() : ''}${interruptor('musica')}${interruptor('efectos')}</span>`;
 
 // --- Pantallas ---
 function pantallaAlta() {
@@ -115,7 +119,7 @@ function pantallaSala() {
       <p class="nota">${textoEstado() || (mando ? 'Deja esta página abierta: la partida vive en tu dispositivo.' : `Cuando ${esc(jefe)} empiece, entrarás en la mesa.`)}</p>
     </section>
     <section class="hoja"><h2>${v.jugadores.length} de ${MAX_JUGADORES} jugadores</h2>
-      <ul class="lista">${v.jugadores.map((j) => `<li><span class="quien">${esc(j.nombre)} <span class="nota">${detalle(j)}</span></span>
+      <ul class="lista">${v.jugadores.map((j) => `<li><span class="quien" data-habla="${j.id}">${esc(j.nombre)} <span class="nota">${detalle(j)}</span></span>
         ${mando && j.id !== v.yo ? `<button class="quitar" data-hacer="quitar" data-id="${j.id}" aria-label="Quitar a ${esc(j.nombre)}">Quitar</button>` : ''}</li>`).join('')}</ul>
       ${mando ? `<button class="boton" data-hacer="bot" ${lleno ? 'disabled' : ''}>Añadir un bot</button>` : ''}
     </section>
@@ -208,7 +212,7 @@ function pantallaMesa() {
 
   app.innerHTML = `<main class="mesa ${reparto ? 'repartiendo' : ''}">
     <div class="barra"><button class="enlace" data-hacer="compartir" aria-label="Sala ${v.codigo}. Invitar a amigos">Sala <strong>${v.codigo}</strong></button>${textoEstado()}
-      ${mandos()}<button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
+      ${mandos()}<button class="enlace" data-hacer="salir">Salir</button></div>
     <div class="ronda ${rivales.length > 3 ? 'muchos' : ''}">
       <div class="tapete">${conTurno ? `<div class="luz" style="left:${50 + lx * 50}%;top:${50 + ly * 50}%"></div>` : ''}</div>
       <svg class="sentido ${p.sentido < 0 ? 'reves' : ''}" viewBox="0 0 200 200" role="img" aria-label="Sentido: ${p.sentido < 0 ? 'contrario al reloj' : 'del reloj'}" style="animation-delay:-${Date.now() % 12000}ms">
@@ -228,7 +232,7 @@ function pantallaMesa() {
         const globo = p.ganador === j.id ? 'Gana' : reparto || p.ganador ? '' : p.avisos[j.id] ? '¡UNO!' : p.sinAvisar[j.id] ? '¿UNO?' : '';
         return `<li data-sitio="${j.id}" class="asiento ${toca ? 'turno' : ''} ${j.presente ? '' : 'ausente'} ${cuantas(j.id) === 1 && !reparto ? 'una' : ''}" ${toca ? 'aria-current="true"' : ''}
           style="left:${50 + x * 50}%;top:${50 + y * 50}%;transform:translate(${-50 - x * 50}%,${-50 - y * 50}%)">
-          <div class="figura" style="--tono:${TONOS_CARA[p.orden.indexOf(j.id) % TONOS_CARA.length]}">
+          <div class="figura" data-habla="${j.id}" style="--tono:${TONOS_CARA[p.orden.indexOf(j.id) % TONOS_CARA.length]}">
             <div class="abanico" role="img" aria-label="${cuantas(j.id)} cartas">${abanico(cuantas(j.id))}</div>
             <span class="cara" aria-hidden="true">${esc(iniciales(j.nombre))}</span>
             ${toca && finTurno ? `<svg class="tiempo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finTurno, TIEMPO_TURNO)}"/></svg>` : ''}</div>
@@ -293,6 +297,7 @@ function pintar() {
     const s = `[data-hacer="${foco.hacer}"]${foco.carta ? `[data-carta="${foco.carta}"]` : ''}${foco.id ? `[data-id="${foco.id}"]` : ''}`;
     app.querySelector(s)?.focus({ preventScroll: true });
   }
+  colocar();
 }
 
 // --- Entrar y salir de salas ---
@@ -418,6 +423,7 @@ function alVer(v) {
   const jugada = v.partida && document.querySelector(`.mano [data-carta="${v.partida.mesa.id}"]`);
   const origen = jugada ? caja(jugada) : null;
   vista = v;
+  soyYo(v.yo);
   finTurno = v.quedan ? Date.now() + v.quedan : 0;
   finUno = Date.now() + (v.uno?.[v.yo] ?? 0);
   if (dialogo.open && v.partida?.turno !== v.yo) dialogo.close();
@@ -436,6 +442,7 @@ function alEstado(e) {
   if (vista) pintar();
 }
 function volverAlMenu() {
+  cerrarChat();
   sesion = null; vista = null; codigo = ''; estado = ''; reparto = null; limpiar(); enCamino.clear(); sentidoAnterior = 0;
   if (dialogo.open) dialogo.close();
   history.replaceState(null, '', location.pathname + location.search);
@@ -444,7 +451,7 @@ function volverAlMenu() {
 function abrirSala(anfitrion) {
   if (!globalThis.Peer) return avisar('No se ha cargado la conexión. Recarga la página.');
   history.replaceState(null, '', `#sala=${codigo}`);
-  const datos = { codigo, juego: 'ultima', token, nombre, alVer, alEstado,
+  const datos = { codigo, juego: 'ultima', token, nombre, alVer, alEstado, alHablar: recibirMensaje, alCharla: ponerCharla,
     alFuera: (motivo) => { volverAlMenu(); avisar(motivo); } };
   vista = null;
   sesion = anfitrion ? serAnfitrion(datos) : serInvitado(datos);
@@ -479,7 +486,8 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('[data-hacer]');
   if (!b || b.disabled) return;
   const hacer = b.dataset.hacer;
-  if (hacer === 'musica' || hacer === 'efectos') {
+  if (hacer === 'chat') abrirChat();
+  else if (hacer === 'musica' || hacer === 'efectos') {
     // Solo se cambia el botón, para no borrar lo que se esté escribiendo.
     alternar(hacer);
     b.outerHTML = interruptor(hacer);
@@ -540,4 +548,9 @@ function arrancar() {
   else pintar();
 }
 addEventListener('pagehide', () => poner(sessionStorage, 'sobremesa.dentro', sesion ? codigo : ''));
+conectarChat({
+  enviar: (texto) => sesion?.enviar({ tipo: 'chat', texto }),
+  alLeer() { const b = app.querySelector('[data-hacer="chat"]'); if (b) b.outerHTML = botonChat(); },
+});
+animarFondo();
 arrancar();

@@ -4,6 +4,7 @@ import { nuevaPartida, actuar, multar, decidirBot, jugadorActual, vistaPartida }
 import { sacarNombre } from './bots.js';
 
 export const MAX_JUGADORES = 8;
+export const MAX_MENSAJE = 120;
 export const TIEMPO_TURNO = 25000;
 export const TIEMPO_UNO = 5000;
 const TIEMPO_AUSENTE = 6000;
@@ -12,17 +13,17 @@ const REPARTO = 4000; // lo que tarda en verse el reparto; nadie juega mientras 
 export const limpiarNombre = (n) => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 export class Sala {
-  constructor({ codigo, juego = 'ultima', alCambiar = () => {}, ritmo = 1 }) {
+  constructor({ codigo, juego = 'ultima', alCambiar = () => {}, alHablar = () => {}, ritmo = 1 }) {
     Object.assign(this, {
-      codigo, juego, alCambiar, ritmo,
-      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0, uno: {},
+      codigo, juego, alCambiar, alHablar, ritmo,
+      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0, uno: {}, charla: [],
     });
     this.relojes = [];
   }
 
   guardar() {
-    const { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda } = this;
-    return { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda };
+    const { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda, charla } = this;
+    return { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda, charla };
   }
 
   static recuperar(datos, opciones) {
@@ -72,8 +73,19 @@ export class Sala {
     this.cambio();
   }
 
+  hablar(id, texto) {
+    const j = this.jugadores.find((x) => x.id === id);
+    const limpio = String(texto ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_MENSAJE);
+    if (!j || !limpio || Date.now() - (j.hablo ?? 0) < 600) return; // sin ráfagas
+    j.hablo = Date.now();
+    const m = { id, nombre: j.nombre, texto: limpio };
+    this.charla = [...this.charla.slice(-29), m];
+    this.alHablar(m);
+  }
+
   recibir(id, a) {
     if (!a || typeof a !== 'object') return;
+    if (a.tipo === 'chat') { this.hablar(id, a.texto); return; }
     const manda = id === this.anfitrion;
     switch (a.tipo) {
       case 'bot':

@@ -116,6 +116,23 @@ test('la sala multa sola al agotarse los 5 segundos y respeta los 25 del turno',
   s.parar();
 });
 
+test('el chat llega limpio, con límite de largo y sin ráfagas', () => {
+  const dichos = [];
+  const s = new Sala({ codigo: 'CCCCC', alHablar: (m) => dichos.push(m) });
+  const a = s.entrar('token-aaaa', 'Ana').id;
+  s.recibir(a, { tipo: 'chat', texto: '  qué   bien\nhas jugado ' });
+  s.recibir(a, { tipo: 'chat', texto: 'ráfaga' });
+  s.recibir('nadie', { tipo: 'chat', texto: 'hola' });
+  assert.deepEqual(dichos, [{ id: a, nombre: 'Ana', texto: 'qué bien has jugado' }]);
+  s.jugadores[0].hablo = 0;
+  s.recibir(a, { tipo: 'chat', texto: 'x'.repeat(500) });
+  assert.equal(dichos[1].texto.length, 120);
+  s.jugadores[0].hablo = 0;
+  s.recibir(a, { tipo: 'chat', texto: '   ' });
+  assert.equal(dichos.length, 2);
+  assert.equal(s.guardar().charla.length, 2);
+});
+
 test('la vista no enseña las cartas de los demás', () => {
   const p = nuevaPartida(['a', 'b']);
   const v = vistaPartida(p, 'a');

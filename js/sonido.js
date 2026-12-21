@@ -80,6 +80,7 @@ export const EFECTOS = {
     for (let i = 0; i < 22; i++) ficha(c, s, t + 0.7 + i * azar(0.07, 0.1), 0.06);
   },
   fin(c, s, t) { [72, 69, 65].forEach((m, i) => nota(c, s, t + i * 0.17, { f: hz(m), vol: 0.2, dura: 0.6 })); },
+  mensaje(c, s, t) { nota(c, s, t, { f: 520, hasta: 980, vol: 0.2, dura: 0.07 }); },
   entra(c, s, t) { [72, 79].forEach((m, i) => nota(c, s, t + i * 0.1, { f: hz(m), vol: 0.16, dura: 0.35 })); },
 };
 
