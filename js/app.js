@@ -3,7 +3,7 @@ import { nuevoCodigo, limpiarCodigo, salaGuardada, serAnfitrion, serInvitado } f
 import { limpiarNombre, MAX_JUGADORES, TIEMPO_TURNO, TIEMPO_UNO } from './sala.js';
 import { COLORES, CARTAS_INICIALES } from './ultima.js';
 import { COLOR, sprite, joya, dibujar, DORSO } from './cartas.js';
-import { limpiar, caja, volar, repartir, cartel, lluvia, quieto } from './animaciones.js';
+import { limpiar, caja, volar, repartir, cartel, flotar, lluvia, quieto } from './animaciones.js';
 import { activo, alternar, ambientar, tocar, vibrar } from './sonido.js';
 
 document.body.insertAdjacentHTML('afterbegin', sprite());
@@ -29,6 +29,9 @@ let estado = '';
 let finTurno = 0;
 let finUno = 0;
 let luzAnterior = null;
+let sentidoAnterior = 0;
+const enCamino = new Set(); // cartas mías que aún vuelan desde el mazo
+const recientes = new Set(); // cartas mías recién llegadas, para resaltarlas
 let reparto = null; // { ronda, tiene: { jugador: cartas ya recibidas } } mientras se reparte
 let editando = false;
 
@@ -134,14 +137,38 @@ function lugar(k, total) {
   return [r(Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a)), r(Math.abs(Math.sin(a)) < 1e-6 ? 0 : Math.sin(a))];
 }
 
-// Las cartas que le quedan a un rival, boca abajo y en abanico.
+// Las cartas que le quedan a un rival, boca abajo y abiertas en torno a su retrato.
+const TONOS_CARA = ['#a3173a', '#1b3da6', '#0a6446', '#7a3fa0', '#a8581a', '#136a7c', '#8a6d14', '#5b5f6e'];
 function abanico(n) {
-  const ver = Math.min(n, 12);
-  const paso = Math.min(9, 42 / Math.max(ver, 1));
-  return Array.from({ length: ver }, (_, i) => {
-    const d = i - (ver - 1) / 2;
-    return `<i style="transform:translateX(${(d * paso * 0.14).toFixed(1)}px) rotate(${(d * paso).toFixed(1)}deg)"></i>`;
-  }).join('') + `<b>${n}</b>`;
+  const ver = Math.min(n, 16);
+  const paso = Math.min(17, 168 / Math.max(ver - 1, 1));
+  return Array.from({ length: ver }, (_, i) =>
+    `<i style="--a:${((i - (ver - 1) / 2) * paso).toFixed(1)}deg"></i>`).join('') + `<b>${n}</b>`;
+}
+
+// Mi mano: en abanico y solapada, con más filas si no caben de forma cómoda.
+function repartirEnFilas(n) {
+  const estrecha = innerWidth <= 560;
+  const ancho = !estrecha ? 104 : innerHeight <= 700 ? 72 : 86;
+  const sitioLibre = Math.min(innerWidth, 980) - 54;
+  const caben = Math.floor((sitioLibre - ancho) / (estrecha ? 34 : 44)) + 1;
+  const filas = Math.max(1, Math.ceil(n / caben));
+  const porFila = Math.ceil(n / filas);
+  const paso = Math.min(ancho + 6, (sitioLibre - ancho) / Math.max(porFila - 1, 1));
+  return { ancho, porFila, paso };
+}
+function miMano(cartas, dibujarCarta) {
+  const { ancho, porFila, paso } = repartirEnFilas(cartas.length);
+  let html = '';
+  for (let f = 0; f < cartas.length; f += porFila) {
+    const fila = cartas.slice(f, f + porFila);
+    const giro = Math.min(3.5, 22 / fila.length);
+    html += `<div class="fila-mano" style="--w:${ancho}px;--solape:${(paso - ancho).toFixed(1)}px">${fila.map((c, k) => {
+      const d = k - (fila.length - 1) / 2;
+      return dibujarCarta(c, f + k, `--r:${(d * giro).toFixed(1)}deg;--y:${(d * d * giro * 0.45).toFixed(1)}px`);
+    }).join('')}</div>`;
+  }
+  return html;
 }
 const iniciales = (n) => n.split(/[\s.]+/).filter((x) => /^[\p{Lu}\p{N}]/u.test(x)).slice(0, 2).map((x) => x[0]).join('') || [...n][0].toUpperCase();
 // Retraso negativo: así la cuenta atrás sigue donde iba aunque se redibuje la mesa.
@@ -184,8 +211,8 @@ function pantallaMesa() {
       ${mandos()}<button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
     <div class="ronda ${rivales.length > 3 ? 'muchos' : ''}">
       <div class="tapete">${conTurno ? `<div class="luz" style="left:${50 + lx * 50}%;top:${50 + ly * 50}%"></div>` : ''}</div>
-      <svg class="sentido ${p.sentido < 0 ? 'reves' : ''}" viewBox="0 0 200 200" role="img" aria-label="Sentido: ${p.sentido < 0 ? 'contrario al reloj' : 'del reloj'}" style="animation-delay:-${Date.now() % 24000}ms">
-        <path d="M30 60A80 80 0 0 1 170 60M170 140A80 80 0 0 1 30 140"/><path d="M172 42V62H152M28 158V138H48"/></svg>
+      <svg class="sentido ${p.sentido < 0 ? 'reves' : ''}" viewBox="0 0 200 200" role="img" aria-label="Sentido: ${p.sentido < 0 ? 'contrario al reloj' : 'del reloj'}" style="animation-delay:-${Date.now() % 12000}ms">
+        <path d="M22 72A83 83 0 0 1 172 58M178 128A83 83 0 0 1 28 142"/><path class="punta" d="M182 72 160 66 178 46ZM18 128 40 134 22 154Z"/></svg>
       <div class="centro-mesa">
         <div class="montones">
           <button class="carta dorso" data-hacer="robar" ${puedeRobar ? '' : 'disabled'} aria-label="Robar${p.pendiente ? ` ${p.pendiente}` : ''}">
@@ -199,11 +226,12 @@ function pantallaMesa() {
         const [x, y] = lugar(k + 1, total);
         const toca = conTurno === j.id;
         const globo = p.ganador === j.id ? 'Gana' : reparto || p.ganador ? '' : p.avisos[j.id] ? '¡UNO!' : p.sinAvisar[j.id] ? '¿UNO?' : '';
-        return `<li data-sitio="${j.id}" class="asiento ${toca ? 'turno' : ''} ${j.presente ? '' : 'ausente'}" ${toca ? 'aria-current="true"' : ''}
+        return `<li data-sitio="${j.id}" class="asiento ${toca ? 'turno' : ''} ${j.presente ? '' : 'ausente'} ${cuantas(j.id) === 1 && !reparto ? 'una' : ''}" ${toca ? 'aria-current="true"' : ''}
           style="left:${50 + x * 50}%;top:${50 + y * 50}%;transform:translate(${-50 - x * 50}%,${-50 - y * 50}%)">
-          <div class="figura"><span class="cara" aria-hidden="true">${esc(iniciales(j.nombre))}</span>
-            ${toca && finTurno ? `<svg class="tiempo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finTurno, TIEMPO_TURNO)}"/></svg>` : ''}
-            <div class="abanico" role="img" aria-label="${cuantas(j.id)} cartas">${abanico(cuantas(j.id))}</div></div>
+          <div class="figura" style="--tono:${TONOS_CARA[p.orden.indexOf(j.id) % TONOS_CARA.length]}">
+            <div class="abanico" role="img" aria-label="${cuantas(j.id)} cartas">${abanico(cuantas(j.id))}</div>
+            <span class="cara" aria-hidden="true">${esc(iniciales(j.nombre))}</span>
+            ${toca && finTurno ? `<svg class="tiempo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finTurno, TIEMPO_TURNO)}"/></svg>` : ''}</div>
           <span class="nombre">${esc(j.nombre)}${j.presente ? '' : ' (sin conexión)'}</span>
           ${globo ? `<span class="globo">${globo}</span>` : ''}</li>`;
       }).join('')}</ul>
@@ -214,11 +242,17 @@ function pantallaMesa() {
       ${mirando ? `<p class="pronto"><strong>Estás mirando.</strong> ${p.ganador ? 'Entras en cuanto empiece la próxima ronda.' : 'Juegas en la próxima ronda.'}</p>` : ''}
       ${publico.length ? `<p class="pronto">${publico.length === 1 ? 'Mira' : 'Miran'}: ${publico.map((j) => esc(j.nombre)).join(', ')}</p>` : ''}
       ${p.ganador && !mando && !mirando ? '<p class="pronto">El anfitrión puede empezar otra ronda.</p>' : ''}
-      <div class="mano ${miTurno ? 'toca' : ''}">${orden.map((c, k) => `<button class="carta ${reparto && k >= (reparto.tiene[v.yo] ?? 0) ? 'falta' : ''}" data-hacer="jugar" data-carta="${c.id}"
-        ${p.jugables.includes(c.id) && !reparto ? '' : 'disabled'} aria-label="${nombreCarta(c)}">${dibujar(c)}</button>`).join('')}
+      <div class="mano ${miTurno ? 'toca' : ''}">${miMano(orden, (c, k, estilo) => `<button style="${estilo}" class="carta ${(reparto && k >= (reparto.tiene[v.yo] ?? 0)) || enCamino.has(c.id) ? 'falta' : ''} ${recientes.has(c.id) ? 'nueva' : ''}" data-hacer="jugar" data-carta="${c.id}"
+        ${p.jugables.includes(c.id) && !reparto ? '' : 'disabled'} aria-label="${nombreCarta(c)}">${dibujar(c)}</button>`)}
         ${p.sinAvisar[v.yo] && !p.ganador ? `<button class="uno" data-hacer="uno"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finUno, TIEMPO_UNO)}"/></svg>¡UNO!</button>` : ''}</div>
     </section></main>`;
   document.querySelector('.mano').scrollTop = subida;
+  // Al cambiar el sentido, las flechas dan un latigazo hacia el lado nuevo.
+  if (sentidoAnterior && sentidoAnterior !== p.sentido && !quieto()) {
+    document.querySelector('.sentido path').parentNode.animate([
+      { opacity: 1, strokeWidth: 9, filter: 'drop-shadow(0 0 10px #ffe19a)' }, { opacity: 0.8, strokeWidth: 4, filter: 'none' }], 1400);
+  }
+  sentidoAnterior = p.sentido;
   // La luz viaja de un sitio a otro al cambiar el turno.
   const luz = document.querySelector('.luz');
   if (luz) {
@@ -268,6 +302,9 @@ const mazoEn = () => caja(document.querySelector('.dorso'));
 function empezarReparto(v) {
   reparto = { ronda: v.ronda, tiene: {} };
   pintar();
+  enCamino.clear();
+  recientes.clear();
+  sentidoAnterior = 0;
   tocar('barajar');
   tocar('barajar', 520);
   const mio = reparto;
@@ -291,7 +328,7 @@ function empezarReparto(v) {
       reparto = null;
       const m = mazoEn();
       pintar();
-      volar({ de: m, a: caja(ocultar('.arriba')), carta: vista.partida.mesa, alLlegar: mostrar });
+      volar({ de: m, a: caja(ocultar('.arriba')), carta: vista.partida.mesa, ms: 520, giro: 0, voltea: true, alLlegar: mostrar });
       tocar('carta', 350);
       if (vista.partida.turno === vista.yo) avisarTurno(500);
     },
@@ -324,7 +361,7 @@ function sonarCambios(antes) {
   for (let k = 0; k < Math.min(robadas, 8); k++) tocar('robar', 120 + k * 110);
   if (p.orden.some((id) => p.avisos[id] && !antes.avisos[id])) tocar('uno');
   if (p.sinAvisar[vista.yo] && !antes.sinAvisar[vista.yo]) vibrar([120, 60, 120]);
-  if (/ y roba 2$/.test(p.suceso) && p.suceso !== antes.suceso) {
+  if (/ no dice «¡Uno!»/.test(p.suceso) && p.suceso !== antes.suceso) {
     tocar('multa');
     if (antes.sinAvisar[vista.yo] && !p.sinAvisar[vista.yo]) vibrar(300);
   }
@@ -338,30 +375,41 @@ function sonarCambios(antes) {
 function animarCambios(antes, origen) {
   const p = vista.partida;
   if (p.mesa.id !== antes.mesa.id) {
-    volar({ de: origen ?? caja(sitio(antes.turno)), a: caja(ocultar('.arriba')), carta: p.mesa, ms: 380, giro: origen ? 12 : 160, alLlegar: mostrar });
+    volar({ de: origen ?? caja(sitio(antes.turno)), a: caja(ocultar('.arriba')), carta: p.mesa, ms: origen ? 380 : 520, giro: origen ? origen.g : 120, voltea: !origen, alLlegar: mostrar });
   }
   for (const id of p.orden) {
     const jugada = p.mesa.id !== antes.mesa.id && id === antes.turno ? 1 : 0;
     const nuevas = p.cuantas[id] - antes.cuantas[id] + jugada;
     if (id === vista.yo) {
       const tenia = new Set(antes.mano.map((c) => c.id));
-      const m = mazoEn();
-      p.mano.filter((c) => !tenia.has(c.id)).forEach((c, k) => {
-        const el = document.querySelector(`.mano [data-carta="${c.id}"]`);
-        if (!el || !m || quieto()) return;
-        const d = caja(el);
-        el.animate([
-          { transform: `translate(${m.x - d.x}px, ${m.y - d.y}px) rotateY(180deg) scale(1.2)`, opacity: 0 },
-          { opacity: 1, offset: 0.2 },
-          { transform: getComputedStyle(el).transform },
-        ], { duration: 480, delay: k * 130, easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' });
-      });
+      const llegan = p.mano.filter((c) => !tenia.has(c.id));
+      if (llegan.length && !quieto()) {
+        llegan.forEach((c) => {
+          enCamino.add(c.id);
+          document.querySelector(`.mano [data-carta="${c.id}"]`)?.classList.add('falta');
+        });
+        llegan.forEach((c, k) => volar({
+          de: mazoEn(), a: caja(document.querySelector(`.mano [data-carta="${c.id}"]`)), carta: c, ms: 620, espera: k * 170, giro: 0, voltea: true,
+          alLlegar() {
+            enCamino.delete(c.id);
+            recientes.add(c.id);
+            const el = document.querySelector(`.mano [data-carta="${c.id}"]`);
+            el?.classList.remove('falta');
+            el?.classList.add('nueva');
+            setTimeout(() => {
+              recientes.delete(c.id);
+              document.querySelector(`.mano [data-carta="${c.id}"]`)?.classList.remove('nueva');
+            }, 2600);
+          },
+        }));
+      }
     } else {
-      for (let k = 0; k < Math.min(nuevas, 8); k++) volar({ de: mazoEn(), a: caja(sitio(id)), espera: 120 + k * 110 });
+      for (let k = 0; k < Math.min(nuevas, 8); k++) volar({ de: mazoEn(), a: caja(sitio(id)), espera: 120 + k * 130 });
     }
+    if (nuevas > 1) flotar(`+${nuevas}`, caja(id === vista.yo ? document.querySelector('.fila-mano') : sitio(id)), 300);
     if (p.avisos[id] && !antes.avisos[id]) cartel('¡Uno!');
   }
-  if (/ y roba 2$/.test(p.suceso) && p.suceso !== antes.suceso) cartel('¡Se le olvidó!', 'rojo');
+  if (/ no dice «¡Uno!»/.test(p.suceso) && p.suceso !== antes.suceso) cartel('¡A chupar 4!', 'rojo');
   if (p.ganador && !antes.ganador) { lluvia(); cartel(p.ganador === vista.yo ? '¡Has ganado!' : '¡Se acabó!'); }
 }
 
@@ -373,7 +421,7 @@ function alVer(v) {
   finTurno = v.quedan ? Date.now() + v.quedan : 0;
   finUno = Date.now() + (v.uno?.[v.yo] ?? 0);
   if (dialogo.open && v.partida?.turno !== v.yo) dialogo.close();
-  if (reparto && (!v.partida || v.ronda !== reparto.ronda || v.partida.jugada > 0)) { reparto = null; limpiar(); }
+  if (reparto && (!v.partida || v.ronda !== reparto.ronda || v.partida.jugada > 0)) { reparto = null; limpiar(); enCamino.clear(); }
   if (v.partida && v.reparto > 1500 && antes?.ronda !== v.ronda) return empezarReparto(v);
   pintar();
   if (v.partida && antes?.partida && antes.ronda === v.ronda && !reparto) {
@@ -388,7 +436,7 @@ function alEstado(e) {
   if (vista) pintar();
 }
 function volverAlMenu() {
-  sesion = null; vista = null; codigo = ''; estado = ''; reparto = null; limpiar();
+  sesion = null; vista = null; codigo = ''; estado = ''; reparto = null; limpiar(); enCamino.clear(); sentidoAnterior = 0;
   if (dialogo.open) dialogo.close();
   history.replaceState(null, '', location.pathname + location.search);
   pintar();
@@ -473,6 +521,11 @@ app.addEventListener('submit', (e) => {
     if (codigo.length === 5) abrirSala(false);
     else { codigo = ''; avisar('El código tiene 5 letras.'); }
   }
+});
+let relojMedida;
+addEventListener('resize', () => {
+  clearTimeout(relojMedida);
+  relojMedida = setTimeout(() => { if (vista?.partida && !reparto) pintar(); }, 150);
 });
 addEventListener('hashchange', () => {
   const c = limpiarCodigo(new URLSearchParams(location.hash.slice(1)).get('sala'));

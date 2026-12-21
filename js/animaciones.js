@@ -21,7 +21,7 @@ const luego = (ms, f) => {
 export const caja = (el) => {
   if (!el) return null;
   const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: el.offsetWidth || el.firstElementChild?.offsetWidth || 28, g: parseFloat(el.style.getPropertyValue('--r')) || 0 };
 };
 
 const nuevaCarta = (carta, w) => {
@@ -33,18 +33,25 @@ const nuevaCarta = (carta, w) => {
   return d;
 };
 
-// Lleva una carta de un sitio a otro. Sin «carta», va boca abajo.
-export function volar({ de, a, carta, ms = 420, espera = 0, giro = azar(-200, 200), alLlegar }) {
+// Lleva una carta de un sitio a otro. Sin «carta», va boca abajo; con «voltea», se descubre en el aire.
+export function volar({ de, a, carta, ms = 420, espera = 0, giro = azar(-200, 200), voltea = false, alLlegar }) {
   if (!de || !a || quieto()) { alLlegar?.(); return; }
   luego(espera, () => {
-    const d = nuevaCarta(carta, a.w);
+    const d = nuevaCarta(voltea ? null : carta, a.w);
     const pos = (p, esc, g) => `translate(${p.x - a.w / 2}px, ${p.y - a.w * 0.72}px) scale(${esc}) rotate(${g}deg)`;
     const medio = { x: (de.x + a.x) / 2 + azar(-30, 30), y: (de.y + a.y) / 2 - 36 };
-    d.animate([
+    const crece = (de.w / a.w + 1) / 2 + 0.2;
+    d.animate(voltea ? [
+      { transform: `${pos(de, de.w / a.w, giro)} rotateY(0deg)` },
+      { transform: `${pos(medio, crece, giro / 3)} rotateY(90deg)`, offset: 0.4 },
+      { transform: `${pos(medio, crece, giro / 3)} rotateY(-90deg)`, offset: 0.4 },
+      { transform: `${pos(a, 1, a.g ?? 0)} rotateY(0deg)` },
+    ] : [
       { transform: pos(de, de.w / a.w, giro) },
-      { transform: pos(medio, (de.w / a.w + 1) / 2 + 0.14, giro / 3) },
-      { transform: pos(a, 1, 0) },
-    ], { duration: ms, easing: SUAVE, fill: 'forwards' });
+      { transform: pos(medio, crece, giro / 3) },
+      { transform: pos(a, 1, a.g ?? 0) },
+    ], { duration: ms, easing: voltea ? 'linear' : SUAVE, fill: 'forwards' });
+    if (voltea) luego(ms * 0.4, () => { d.innerHTML = dibujar(carta); });
     luego(ms, () => { d.remove(); alLlegar?.(); });
   });
 }
@@ -84,6 +91,26 @@ export function repartir({ jugadores, cartas, mazo, destino, alRecibir, alAcabar
       volar({ de: mazo(), a: destino(j, n - 1), ms: VUELO, alLlegar: () => alRecibir(j, n) }));
   });
   luego(BARAJAR + REPARTIR + VUELO + 120, alAcabar);
+}
+
+// Un «+2» o «+4» que sube desde quien recibe las cartas.
+export function flotar(texto, en, espera = 0) {
+  if (!en || quieto()) return;
+  luego(espera, () => {
+    const d = document.createElement('b');
+    d.className = 'flota';
+    d.textContent = texto;
+    d.style.left = `${en.x}px`;
+    d.style.top = `${en.y}px`;
+    capa.append(d);
+    d.animate([
+      { transform: 'translate(-50%,-20%) scale(.4)', opacity: 0 },
+      { transform: 'translate(-50%,-60%) scale(1.25)', opacity: 1, offset: 0.2 },
+      { transform: 'translate(-50%,-75%) scale(1)', opacity: 1, offset: 0.7 },
+      { transform: 'translate(-50%,-150%) scale(1)', opacity: 0 },
+    ], { duration: 1500, easing: 'ease-out', fill: 'forwards' });
+    luego(1500, () => d.remove());
+  });
 }
 
 export function cartel(texto, clase = '') {

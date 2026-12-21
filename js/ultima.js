@@ -2,6 +2,7 @@
 
 export const COLORES = ['rubi', 'oro', 'esmeralda', 'zafiro'];
 export const CARTAS_INICIALES = 7;
+export const CASTIGO = 4; // por no decir «¡Uno!»
 
 export function crearBaraja() {
   const baraja = [];
@@ -105,12 +106,12 @@ function robarCartas(p, id, cuantas, azar) {
 
 const NOMBRE_COLOR = { rubi: 'rubí', oro: 'oro', esmeralda: 'esmeralda', zafiro: 'zafiro' };
 
-// A quien no dice «¡Uno!» a tiempo le caen dos cartas.
+// A quien no dice «¡Uno!» a tiempo le caen cuatro cartas.
 export function multar(p, id, nombre = (x) => x, azar = Math.random) {
   if (p.ganador || !p.sinAvisar[id]) return false;
-  robarCartas(p, id, 2, azar);
+  const n = robarCartas(p, id, CASTIGO, azar);
   delete p.sinAvisar[id];
-  p.suceso = `${nombre(id)} no dice «¡Uno!» y roba 2`;
+  p.suceso = `${nombre(id)} no dice «¡Uno!» y chupa ${n}`;
   return true;
 }
 

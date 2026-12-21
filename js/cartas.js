@@ -75,9 +75,9 @@ const arte = {
     `<circle cx="${x}" cy="${y}" r="17" fill="${c}" stroke="#f1cf7a" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#fff6e4" stroke-width="5" stroke-dasharray="7 7.66"/><circle cx="${x}" cy="${y}" r="8.5" fill="#fff6e4"/>`).join('')
     + `<text x="48" y="73" text-anchor="middle" font-size="46" fill="${t}" stroke="${t}" stroke-width="1.6">+2</text>`,
   // Una corona con las cuatro joyas
-  '+4': (f, t) => `<path d="M22 60 17 30 34 44 50 22 66 44 83 30 78 60Z" fill="#e6b445" stroke="#fff0b4" stroke-width="1.5" stroke-linejoin="round"/>
+  '+4': (f, t) => `<g transform="translate(6 13) scale(.88)"><path d="M22 60 17 30 34 44 50 22 66 44 83 30 78 60Z" fill="#e6b445" stroke="#fff0b4" stroke-width="1.5" stroke-linejoin="round"/>
     <path d="M22 60H78V68H22Z" fill="#b87a14"/><circle cx="50" cy="21" r="4" fill="#fff0b4"/><circle cx="17" cy="29" r="3.5" fill="#fff0b4"/><circle cx="83" cy="29" r="3.5" fill="#fff0b4"/>
-    ${['rubi', 'oro', 'esmeralda', 'zafiro'].map((c, i) => `<use href="#gema-${c}" x="${24 + i * 13.5}" y="47" width="11.5" height="11.5"/>`).join('')}
+    ${['rubi', 'oro', 'esmeralda', 'zafiro'].map((c, i) => `<use href="#gema-${c}" x="${24 + i * 13.5}" y="47" width="11.5" height="11.5"/>`).join('')}</g>
     <text x="48" y="117" text-anchor="middle" font-size="50" fill="${t}" stroke="${t}" stroke-width="1.6">+4</text>`,
   // Un diamante con una faceta de cada color
   color: () => `<g transform="translate(12 34) scale(.76)"><path d="M24 10H50V36H3Z" fill="#cf2a50"/><path d="M50 10H76L97 36H50Z" fill="#f2bd46"/><path d="M3 36H50V96Z" fill="#1ea474"/><path d="M97 36H50V96Z" fill="#3d6cec"/>
@@ -97,11 +97,15 @@ export function dibujar(c) {
   const palo = c.color ?? 'onice';
   const [, , , , , filo, tinta] = TONOS[palo];
   const esNumero = /^\d$/.test(c.valor);
-  const rincon = esNumero
-    ? `<text x="21" y="29" text-anchor="middle" font-size="19" fill="${tinta}">${c.valor}</text>`
-    : c.color ? `<use href="#gema-${palo}" x="17" y="15" width="15" height="15"/>` : '';
+  const rincon = esNumero ? `<text x="21" y="29" text-anchor="middle" font-size="19" fill="${tinta}">${c.valor}</text>` : '';
+  const trazo = `fill="none" stroke="${tinta}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`;
+  const marca = {
+    salta: `<circle cx="23" cy="24" r="7" ${trazo}/><path d="M18 29 28 19" ${trazo}/>`,
+    gira: `<path d="M16 21H30L26 17M30 27H16L20 31" ${trazo}/>`,
+    color: '<path d="M16 17H22V23H16Z" fill="#cf2a50"/><path d="M24 17H30V23H24Z" fill="#f2bd46"/><path d="M16 25H22V31H16Z" fill="#1ea474"/><path d="M24 25H30V31H24Z" fill="#3d6cec"/>',
+  }[c.valor] ?? (esNumero ? '' : `<text x="25" y="30" text-anchor="middle" font-size="16" fill="${tinta}" stroke="${tinta}" stroke-width=".7">${c.valor}</text>`);
   const centro = esNumero
     ? `<use href="#gema-${palo}" x="13" y="35" width="74" height="74"/><text class="cifra" x="50" y="93" text-anchor="middle" font-size="60" fill="${tinta}" stroke="${TONOS[palo][palo === 'oro' ? 2 : 1]}" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${c.valor}</text>`
     : arte[c.valor](filo, tinta);
-  return `<svg class="dibujo" viewBox="0 0 100 144" aria-hidden="true"><use href="#base-${palo}"/>${centro}<g>${rincon}</g><g transform="rotate(180 50 72)">${rincon}</g></svg>`;
+  return `<svg class="dibujo" viewBox="0 0 100 144" aria-hidden="true"><use href="#base-${palo}"/>${centro}${marca}<g>${rincon}</g><g transform="rotate(180 50 72)">${rincon}</g></svg>`;
 }

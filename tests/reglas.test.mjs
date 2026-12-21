@@ -79,14 +79,14 @@ test('acumular suma los +2 y los paga quien no puede responder', () => {
   assert.equal(jugadorActual(p), 'a');
 });
 
-test('si no dices «¡Uno!» robas dos; si lo dices, no', () => {
+test('si no dices «¡Uno!» robas cuatro; si lo dices, no', () => {
   let p = mesa(2, [c(1, 'zafiro', '1'), c(2, 'zafiro', '2')]);
   assert.equal(actuar(p, 'a', { tipo: 'uno' }), false);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(actuar(p, 'b', { tipo: 'uno' }), false);
   actuar(p, 'b', { tipo: 'robar' }); // que siga el juego no te libra
   assert.ok(multar(p, 'a'));
-  assert.equal(p.manos.a.length, 3);
+  assert.equal(p.manos.a.length, 5);
   assert.equal(multar(p, 'a'), false);
   p = mesa(2, [c(1, 'zafiro', '1'), c(2, 'zafiro', '2')]);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
@@ -109,7 +109,7 @@ test('la sala multa sola al agotarse los 5 segundos y respeta los 25 del turno',
   assert.ok(s.vista(b).uno[a] > 0);
   assert.ok(s.vista(b).quedan > 400);
   await new Promise((r) => setTimeout(r, 200));
-  assert.equal(p.manos[a].length, 3);
+  assert.equal(p.manos[a].length, 5);
   assert.equal(jugadorActual(p), b);
   await new Promise((r) => setTimeout(r, 380));
   assert.ok(p.manos[b].length === 8);
