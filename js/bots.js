@@ -1,3 +1,5 @@
+import { tieneFrase } from './frases.js';
+
 // Nombres de los bots. Para añadir o quitar, edita esta lista.
 export const POLITICOS = [
   'Pedro Sánchez', 'Alberto Núñez Feijóo', 'Santiago Abascal', 'Yolanda Díaz',
@@ -25,6 +27,9 @@ export function sacarNombre(ocupados = [], almacen = globalThis.localStorage, az
     usados = [];
     libres = POLITICOS.filter((n) => !ocupados.includes(n));
   }
+  // Salen más a menudo quienes tienen una frase conocida.
+  const conFrase = libres.filter(tieneFrase);
+  if (conFrase.length && azar() < 0.7) libres = conFrase;
   const nombre = libres[Math.floor(azar() * libres.length)];
   try { almacen.setItem(CLAVE, JSON.stringify([...usados, nombre])); } catch { /* sin memoria */ }
   return nombre;

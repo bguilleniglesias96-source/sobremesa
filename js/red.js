@@ -25,7 +25,7 @@ export function salaGuardada(codigo) {
 const olvidarSala = () => { try { sessionStorage.removeItem(GUARDADA); } catch { /* nada */ } };
 
 // Ambos lados ofrecen lo mismo: { enviar(accion), salir() }
-export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, alHablar, alCharla }) {
+export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, alHablar, alCharla, alMundo }) {
   const enlaces = new Map(); // conexión -> { id, visto }
   let sala = null;
   let yo = null;
@@ -42,9 +42,9 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, al
     if (yo) alVer(sala.vista(yo));
   };
 
-  const repetir = (m) => {
-    for (const [con, e] of enlaces) if (e.id && con.open) con.send({ t: 'chat', m });
-    alHablar(m);
+  const repetir = (m, oye) => {
+    for (const [con, e] of enlaces) if (e.id && con.open && (!oye || oye(e.id))) con.send({ t: 'chat', m });
+    if (!oye || oye(yo)) alHablar(m);
   };
 
   const datos = salaGuardada(codigo);
@@ -52,6 +52,10 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, al
     ? Sala.recuperar(datos, { alCambiar: difundir, alHablar: repetir })
     : new Sala({ codigo, juego, alCambiar: difundir, alHablar: repetir });
   yo = sala.entrar(token, nombre).id;
+  sala.alMundo = () => {
+    for (const [con, e] of enlaces) if (e.id && con.open) con.send({ t: 'mundo', m: sala.partida.mundo(e.id) });
+    alMundo(sala.partida.mundo(yo));
+  };
   difundir();
   alCharla(sala.charla);
 
@@ -115,6 +119,7 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, al
     enviar: (a) => sala.recibir(yo, a),
     salir() {
       cerrado = true;
+      sala.cerrada = true;
       sala.parar();
       olvidarSala();
       clearInterval(reloj);
@@ -125,7 +130,7 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, al
   };
 }
 
-export function serInvitado({ codigo, token, nombre, alVer, alEstado, alHablar, alCharla, alFuera }) {
+export function serInvitado({ codigo, token, nombre, alVer, alEstado, alHablar, alCharla, alMundo, alFuera }) {
   let peer;
   let con;
   let cerrado = false;
@@ -162,6 +167,7 @@ export function serInvitado({ codigo, token, nombre, alVer, alEstado, alHablar, 
         if (!vigente()) return;
         visto = Date.now();
         if (m?.t === 'vista') { dentro = true; fallos = 0; alEstado('lista'); alVer(m.v); }
+        if (m?.t === 'mundo') alMundo(m.m);
         if (m?.t === 'chat') alHablar(m.m);
         if (m?.t === 'charla') alCharla(m.l);
         if (m?.t === 'fuera') fin(m.motivo);

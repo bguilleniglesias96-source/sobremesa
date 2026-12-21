@@ -1,11 +1,12 @@
 // Pantallas: alta, menú de juegos, sala de espera y mesa.
 import { nuevoCodigo, limpiarCodigo, salaGuardada, serAnfitrion, serInvitado } from './red.js';
-import { limpiarNombre, MAX_JUGADORES, TIEMPO_TURNO, TIEMPO_UNO } from './sala.js';
+import { limpiarNombre, JUEGOS, TIEMPO_TURNO, TIEMPO_UNO } from './sala.js';
 import { COLORES, CARTAS_INICIALES } from './ultima.js';
 import { COLOR, sprite, joya, dibujar, DORSO } from './cartas.js';
 import { limpiar, caja, volar, repartir, cartel, flotar, lluvia, quieto } from './animaciones.js';
 import { activo, alternar, ambientar, tocar, vibrar } from './sonido.js';
 import { animarFondo } from './fondo.js';
+import { MAPAS } from './mapas.js';
 import { abrirChat, cerrarChat, colocar, conectarChat, ponerCharla, porLeer, recibirMensaje, soyYo } from './chat.js';
 
 document.body.insertAdjacentHTML('afterbegin', sprite());
@@ -35,7 +36,8 @@ let sentidoAnterior = 0;
 const enCamino = new Set(); // cartas mías que aún vuelan desde el mazo
 const recientes = new Set(); // cartas mías recién llegadas, para resaltarlas
 let reparto = null; // { ronda, tiene: { jugador: cartas ya recibidas } } mientras se reparte
-let editando = false;
+let juegoNuevo = 'ultima';
+let gafe = null; // pantalla de «El Gafe», mientras se juega
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -75,23 +77,43 @@ function pantallaAlta() {
   document.getElementById('nombre').focus();
 }
 
+const FICHAS = [
+  { id: 'ultima', lema: 'Quédate sin cartas antes que nadie. Y di «¡Uno!» cuando te quede una.', alt: 'Mesa de terciopelo verde con cartas de joyas' },
+  { id: 'gafe', lema: 'Haced misiones por Sol, Atocha o Nuevos Ministerios. Uno de vosotros trae mala suerte.', alt: 'Personajes en 3D paseando por la Puerta del Sol' },
+];
 function pantallaMenu() {
-  const muestra = [{ color: 'esmeralda', valor: '7' }, { color: 'oro', valor: '+2' }, { color: 'rubi', valor: '1' }];
-  app.innerHTML = `<main class="pagina">
-    <div class="saludo"><h1>Hola, ${esc(nombre)}</h1>${mandos()}<button class="enlace" data-hacer="renombrar">Cambiar nombre</button></div>
-    <section class="hoja juego">
-      <div class="muestra" aria-hidden="true">${muestra.map((c) => carta(c)).join('')}</div>
-      <div class="texto"><h2>La Última</h2>
-        <p class="nota">Quédate sin cartas antes que nadie. Y di «¡Uno!» cuando te quede una. De 2 a ${MAX_JUGADORES} jugadores.</p>
-        <button class="boton oro" data-hacer="crear">Crear partida</button></div>
-    </section>
-    <form class="hoja" data-form="unirse">
+  app.innerHTML = `<main class="portada">
+    <div class="p-mandos">${mandos()}</div>
+    <header class="marca"><h1>Sobremesa</h1><p>Minijuegos para jugar con tus amigos, cada uno desde su móvil. Crea una sala y pasa el enlace.</p></header>
+    <section class="p-nombre"><label for="nombre">¿Cómo te llamas?</label>
+      <input class="campo" id="nombre" maxlength="16" autocomplete="nickname" value="${esc(nombre)}"></section>
+    <section class="p-juegos" aria-label="Juegos">${FICHAS.map((f) => `<article class="p-juego">
+      <img src="img/${f.id}.webp" alt="${f.alt}" width="800" height="500">
+      <div><h2>${JUEGOS[f.id].nombre}</h2><p>${f.lema}</p><p class="nota">De ${JUEGOS[f.id].min} a ${JUEGOS[f.id].max} jugadores, con amigos o con bots</p>
+      <button class="boton oro" data-hacer="crear" data-juego="${f.id}">Crear sala</button></div></article>`).join('')}</section>
+    <form class="hoja p-codigo" data-form="unirse">
       <label for="codigo">¿Te han pasado un código?</label>
-      <div class="fila"><input class="campo codigo crece" id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <div class="fila"><input class="campo codigo crece" id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false">
         <button class="boton">Unirme</button></div>
     </form>
-    <div class="pronto"><strong>Próximos juegos</strong><p>Frases gamberras y La República</p></div>
   </main>`;
+  document.getElementById('nombre').addEventListener('change', (e) => { const n = limpiarNombre(e.target.value); if (n) { nombre = n; poner(localStorage, 'sobremesa.nombre', n); } });
+}
+
+function pantallaGafe() {
+  if (gafe) { gafe.actualizar?.(vista); return; }
+  // El 3D pesa: solo se descarga al jugar.
+  let cancelado = false;
+  app.innerHTML = '<main class="pagina centro"><div class="hoja"><h2>Montando el barrio</h2></div></main>';
+  gafe = { cerrar() { cancelado = true; } };
+  import('./gafeui.js').then(({ PantallaGafe }) => {
+    if (cancelado) return;
+    const mando = vista.yo === vista.anfitrion;
+    const barra = `<button class="enlace" data-hacer="compartir" aria-label="Sala ${vista.codigo}. Invitar a amigos">Sala <strong>${vista.codigo}</strong></button>
+      ${mandos()}<button class="enlace" data-hacer="salir" title="${mando ? 'Cerrar sala' : 'Salir'}">Salir</button>`;
+    gafe = new PantallaGafe(app, { enviar: (a) => sesion?.enviar(a), barra });
+    gafe.actualizar(vista);
+  }).catch(() => { gafe = null; avisar('No se ha podido cargar el 3D. Recarga la página.'); });
 }
 
 function pantallaEspera() {
@@ -105,29 +127,34 @@ const textoEstado = () => (estado === 'sin-red' || estado === 'reconectando' ? '
 function pantallaSala() {
   const v = vista;
   const mando = v.yo === v.anfitrion;
-  const lleno = v.jugadores.length >= MAX_JUGADORES;
+  const { max, min, nombre: titulo } = JUEGOS[v.juego];
+  const lleno = v.jugadores.length >= max;
   const jefe = v.jugadores.find((j) => j.id === v.anfitrion)?.nombre ?? '';
   const detalle = (j) => [
     j.id === v.yo && 'tú', j.id === v.anfitrion && 'anfitrión', j.bot && 'bot',
     !j.presente && 'sin conexión', j.victorias && `${j.victorias} ${j.victorias === 1 ? 'victoria' : 'victorias'}`,
   ].filter(Boolean).join(', ');
   app.innerHTML = `<main class="pagina">
-    <div class="saludo"><h1>La Última</h1>${mandos()}<button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
+    <div class="saludo"><h1>${titulo}</h1>${mandos()}<button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
     <section class="hoja"><h2>Código de la sala</h2>
       <div class="gran-codigo">${v.codigo}</div>
       <button class="boton oro" data-hacer="compartir">Invitar a amigos</button>
       <p class="nota">${textoEstado() || (mando ? 'Deja esta página abierta: la partida vive en tu dispositivo.' : `Cuando ${esc(jefe)} empiece, entrarás en la mesa.`)}</p>
     </section>
-    <section class="hoja"><h2>${v.jugadores.length} de ${MAX_JUGADORES} jugadores</h2>
+    <section class="hoja"><h2>${v.jugadores.length} de ${max} jugadores</h2>
       <ul class="lista">${v.jugadores.map((j) => `<li><span class="quien" data-habla="${j.id}">${esc(j.nombre)} <span class="nota">${detalle(j)}</span></span>
         ${mando && j.id !== v.yo ? `<button class="quitar" data-hacer="quitar" data-id="${j.id}" aria-label="Quitar a ${esc(j.nombre)}">Quitar</button>` : ''}</li>`).join('')}</ul>
       ${mando ? `<button class="boton" data-hacer="bot" ${lleno ? 'disabled' : ''}>Añadir un bot</button>` : ''}
     </section>
+    ${v.juego === 'gafe' ? `<section class="hoja"><h2>Barrio</h2>
+      <div class="mapas">${Object.entries(MAPAS).map(([k, m]) => `<button data-hacer="mapa" data-id="${k}" aria-pressed="${v.mapa === k}" ${mando ? '' : 'disabled'}><strong>${m.nombre}</strong><span>${m.lema}</span></button>`).join('')}</div>
+      <h2>Misiones por persona</h2>
+      <div class="mapas tres">${[3, 5, 10].map((n) => `<button data-hacer="porCabeza" data-id="${n}" aria-pressed="${v.porCabeza === n}" ${mando ? '' : 'disabled'}><strong>${n}</strong></button>`).join('')}</div></section>` : ''}
     ${mando ? `<section class="hoja">
-      <label class="casilla"><input type="checkbox" data-cambia="acumular" ${v.acumular ? 'checked' : ''}>
-        <span><strong>Acumular +2 y +4</strong><span class="nota">Si tienes otro, lo echas y se suma para el siguiente.</span></span></label>
-      <button class="boton oro" data-hacer="empezar" ${v.jugadores.length < 2 ? 'disabled' : ''}>Empezar partida</button>
-      ${v.jugadores.length < 2 ? '<p class="nota">Hacen falta al menos 2 jugadores. Invita a alguien o añade un bot.</p>' : ''}</section>`
+      ${v.juego === 'gafe' ? '' : `<label class="casilla"><input type="checkbox" data-cambia="acumular" ${v.acumular ? 'checked' : ''}>
+        <span><strong>Acumular +2 y +4</strong><span class="nota">Si tienes otro, lo echas y se suma para el siguiente.</span></span></label>`}
+      <button class="boton oro" data-hacer="empezar" ${v.jugadores.length < min ? 'disabled' : ''}>Empezar partida</button>
+      ${v.jugadores.length < min ? `<p class="nota">Hacen falta al menos ${min} jugadores. Invita a alguien o añade bots.</p>` : ''}</section>`
     : v.acumular ? '<p class="pronto">En esta partida se acumulan los +2 y +4.</p>' : ''}
   </main>`;
 }
@@ -283,13 +310,17 @@ setInterval(pintarReloj, 500);
 
 let ultima = '';
 function pintar() {
-  ambientar(!!nombre && !editando && !(codigo && !sesion));
-  document.title = vista?.partida?.turno === vista?.yo && vista?.partida && !reparto ? '¡Te toca! Sobremesa' : 'Sobremesa: juegos con amigos';
+  ambientar(!!nombre && !(codigo && !sesion));
+  document.title = vista?.partida?.turno === vista?.yo && vista?.partida && !reparto ? '¡Te toca! Sobremesa' : 'Sobremesa: minijuegos con amigos';
   const foco = document.activeElement?.dataset ?? {};
   let pantalla;
-  if (!nombre || editando || (codigo && !sesion)) { pantalla = 'alta'; pantallaAlta(); }
+  const enGafe = vista?.partida?.tipo === 'gafe';
+  if (!enGafe && gafe) { gafe.cerrar(); gafe = null; }
+  document.body.classList.toggle('jugando-gafe', enGafe);
+  if (codigo && !sesion) { pantalla = 'alta'; pantallaAlta(); }
   else if (!sesion) { pantalla = 'menu'; pantallaMenu(); }
   else if (!vista) { pantalla = 'espera'; pantallaEspera(); }
+  else if (enGafe) { pantalla = 'gafe'; pantallaGafe(); }
   else if (vista.partida) { pantalla = 'mesa'; pantallaMesa(); }
   else { pantalla = 'sala'; pantallaSala(); }
   if (pantalla !== ultima) { scrollTo(0, 0); ultima = pantalla; }
@@ -420,13 +451,14 @@ function animarCambios(antes, origen) {
 
 function alVer(v) {
   const antes = vista;
-  const jugada = v.partida && document.querySelector(`.mano [data-carta="${v.partida.mesa.id}"]`);
+  const jugada = v.partida?.mesa && document.querySelector(`.mano [data-carta="${v.partida.mesa.id}"]`);
   const origen = jugada ? caja(jugada) : null;
   vista = v;
   soyYo(v.yo);
   finTurno = v.quedan ? Date.now() + v.quedan : 0;
   finUno = Date.now() + (v.uno?.[v.yo] ?? 0);
   if (dialogo.open && v.partida?.turno !== v.yo) dialogo.close();
+  if (v.partida?.tipo === 'gafe') return pintar();
   if (reparto && (!v.partida || v.ronda !== reparto.ronda || v.partida.jugada > 0)) { reparto = null; limpiar(); enCamino.clear(); }
   if (v.partida && v.reparto > 1500 && antes?.ronda !== v.ronda) return empezarReparto(v);
   pintar();
@@ -451,7 +483,8 @@ function volverAlMenu() {
 function abrirSala(anfitrion) {
   if (!globalThis.Peer) return avisar('No se ha cargado la conexión. Recarga la página.');
   history.replaceState(null, '', `#sala=${codigo}`);
-  const datos = { codigo, juego: 'ultima', token, nombre, alVer, alEstado, alHablar: recibirMensaje, alCharla: ponerCharla,
+  const datos = { codigo, juego: juegoNuevo, token, nombre, alVer, alEstado, alHablar: recibirMensaje, alCharla: ponerCharla,
+    alMundo: (m) => gafe?.mundo?.(m),
     alFuera: (motivo) => { volverAlMenu(); avisar(motivo); } };
   vista = null;
   sesion = anfitrion ? serAnfitrion(datos) : serInvitado(datos);
@@ -462,7 +495,7 @@ async function compartir() {
   const url = `${location.origin}${location.pathname}#sala=${vista.codigo}`;
   const tactil = matchMedia('(pointer: coarse)').matches;
   if (navigator.share && tactil) {
-    try { await navigator.share({ title: 'Sobremesa', text: `Vente a jugar a La Última. Sala ${vista.codigo}`, url }); return; }
+    try { await navigator.share({ title: 'Sobremesa', text: `Vente a jugar a ${JUEGOS[vista.juego].nombre}. Sala ${vista.codigo}`, url }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(url); avisar('Enlace copiado. Pégalo en el grupo.'); }
@@ -482,6 +515,16 @@ function elegirColor(id) {
   dialogo.showModal();
 }
 
+// Hace falta un nombre para crear una sala o entrar en ella.
+function guardarNombre() {
+  const c = document.getElementById('nombre');
+  const n = limpiarNombre(c?.value ?? nombre);
+  if (!n) { avisar('Primero, dinos cómo te llamas.'); c?.focus(); return false; }
+  nombre = n;
+  poner(localStorage, 'sobremesa.nombre', n);
+  return true;
+}
+
 app.addEventListener('click', (e) => {
   const b = e.target.closest('[data-hacer]');
   if (!b || b.disabled) return;
@@ -492,8 +535,9 @@ app.addEventListener('click', (e) => {
     alternar(hacer);
     b.outerHTML = interruptor(hacer);
     app.querySelector(`[data-hacer="${hacer}"]`).focus({ preventScroll: true });
-  } else if (hacer === 'renombrar') { editando = true; pintar(); }
-  else if (hacer === 'crear') { codigo = nuevoCodigo(); abrirSala(true); }
+  } else if (hacer === 'crear') {
+    if (!guardarNombre()) return;
+    juegoNuevo = b.dataset.juego; codigo = nuevoCodigo(); abrirSala(true); }
   else if (hacer === 'compartir') compartir();
   else if (hacer === 'salir') {
     const pregunta = vista && vista.yo === vista.anfitrion
@@ -501,7 +545,9 @@ app.addEventListener('click', (e) => {
     if (vista && (vista.partida || vista.yo === vista.anfitrion) && !confirm(pregunta)) return;
     sesion?.salir();
     volverAlMenu();
-  } else if (hacer === 'quitar') sesion.enviar({ tipo: 'quitar', id: b.dataset.id });
+  } else if (hacer === 'mapa') sesion.enviar({ tipo: 'mapa', valor: b.dataset.id });
+  else if (hacer === 'porCabeza') sesion.enviar({ tipo: 'porCabeza', valor: Number(b.dataset.id) });
+  else if (hacer === 'quitar') sesion.enviar({ tipo: 'quitar', id: b.dataset.id });
   else if (hacer === 'jugar') {
     const id = Number(b.dataset.carta);
     if (vista.partida.mano.find((c) => c.id === id).color) sesion.enviar({ tipo: 'jugar', carta: id });
@@ -518,13 +564,9 @@ app.addEventListener('change', (e) => {
 app.addEventListener('submit', (e) => {
   e.preventDefault();
   if (e.target.dataset.form === 'alta') {
-    const n = limpiarNombre(document.getElementById('nombre').value);
-    if (!n) return;
-    nombre = n;
-    editando = false;
-    poner(localStorage, 'sobremesa.nombre', n);
-    if (codigo) abrirSala(false); else pintar();
+    if (guardarNombre() && codigo) abrirSala(false);
   } else {
+    if (!guardarNombre()) return;
     codigo = limpiarCodigo(document.getElementById('codigo').value);
     if (codigo.length === 5) abrirSala(false);
     else { codigo = ''; avisar('El código tiene 5 letras.'); }

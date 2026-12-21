@@ -17,8 +17,17 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 
 ## Juegos
 
-- **La Última:** quédate sin cartas antes que nadie y avisa cuando te quede una.
-- Próximamente: Frases gamberras y La República.
+- **La Última** (2 a 8): quédate sin cartas antes que nadie y di «¡Uno!» cuando te quede una.
+- **El Gafe** (4 a 10): un barrio de Madrid en 3D, diez misiones por mapa y alguien que trae mala suerte.
+
+## Reglas de El Gafe
+
+- El anfitrión elige barrio (Sol, Nuevos Ministerios o Atocha) y cuántas misiones hace cada persona.
+- Los **vecinos** hacen misiones. Ganan si las acaban todas o si descubren a los gafes.
+- El **gafe** (dos a partir de 8 jugadores) convierte en estatua a quien pilla solo y puede moverse en metro. Gana cuando quedan tantos gafes como vecinos.
+- Quien encuentra una estatua avisa, se habla y se vota. Cada persona puede convocar además una reunión desde el punto de salida.
+- En la calle solo te oye quien está cerca. Quien ha caído sigue haciendo sus misiones.
+- Mandos: palanca táctil o WASD / flechas; E, Q y F para los botones de acción.
 
 ## Reglas de La Última
 
@@ -36,7 +45,12 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/sala.js` | Jugadores, permisos del anfitrión, turnos |
 | `js/red.js` | Conexión entre jugadores (WebRTC con PeerJS) |
 | `js/bots.js` | Lista de nombres de los bots |
-| `js/app.js` | Pantallas |
+| `js/gafe.js` | Reglas y bots de El Gafe |
+| `js/mapas.js` | Los tres barrios: edificios, calles y misiones |
+| `js/misiones.js` | Minijuegos de las misiones |
+| `js/gafe3d.js`, `js/gafeui.js` | Mundo en 3D y pantalla de El Gafe |
+| `js/frases.js` | Frases reales de los bots |
+| `js/app.js` | Portada, salas y mesa |
 | `js/cartas.js` | Dibujo de las cartas en SVG |
 | `js/sonido.js` | Efectos y música, generados con Web Audio |
 | `js/chat.js` | Chat y bocadillos de cada jugador |
@@ -45,4 +59,4 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 
 Pruebas: `npm test` (Node 20 o posterior).
 
-Usa [PeerJS](https://peerjs.com) (licencia MIT) y las tipografías [Gabarito](https://github.com/naipefoundry/gabarito) y Limelight (licencia OFL). Proyecto de aficionados, sin relación con ninguna marca de juegos.
+Usa [PeerJS](https://peerjs.com) y [Three.js](https://threejs.org) (licencia MIT) y las tipografías [Gabarito](https://github.com/naipefoundry/gabarito) y Limelight (licencia OFL). Proyecto de aficionados, sin relación con ninguna marca de juegos ni con los comercios que aparecen. Los bots llevan nombres de políticos en tono de humor; sus frases son citas publicadas en prensa y no expresan nada más que eso.

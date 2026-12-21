@@ -2,8 +2,14 @@
 // acción y manda a cada jugador solo lo que puede ver.
 import { nuevaPartida, actuar, multar, decidirBot, jugadorActual, vistaPartida } from './ultima.js';
 import { sacarNombre } from './bots.js';
+import { Partida } from './gafe.js';
+import { MAPAS } from './mapas.js';
+import { decir } from './frases.js';
 
-export const MAX_JUGADORES = 8;
+export const JUEGOS = {
+  ultima: { nombre: 'La Última', min: 2, max: 8 },
+  gafe: { nombre: 'El Gafe', min: 4, max: 10 },
+};
 export const MAX_MENSAJE = 120;
 export const TIEMPO_TURNO = 25000;
 export const TIEMPO_UNO = 5000;
@@ -16,14 +22,18 @@ export class Sala {
   constructor({ codigo, juego = 'ultima', alCambiar = () => {}, alHablar = () => {}, ritmo = 1 }) {
     Object.assign(this, {
       codigo, juego, alCambiar, alHablar, ritmo,
-      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0, uno: {}, charla: [],
+      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0, uno: {}, charla: [], mapa: 'sol', porCabeza: 5, alMundo: () => {},
     });
     this.relojes = [];
   }
 
+  get max() { return JUEGOS[this.juego].max; }
+
   guardar() {
-    const { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda, charla } = this;
-    return { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda, charla };
+    const { codigo, juego, jugadores, anfitrion, acumular, serie, ronda, charla, mapa, porCabeza } = this;
+    // «El Gafe» va en tiempo real: si el anfitrión recarga, se vuelve a la sala.
+    const partida = juego === 'gafe' ? null : this.partida;
+    return { mapa, porCabeza, codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda, charla };
   }
 
   static recuperar(datos, opciones) {
@@ -43,11 +53,12 @@ export class Sala {
     const ya = this.porToken(token);
     if (ya) {
       ya.presente = true;
+      this.relevar(ya.id, false);
       this.cambio();
       return { id: ya.id };
     }
     // Si la partida ya ha empezado, entra a mirar y juega en la siguiente ronda.
-    if (this.jugadores.length >= MAX_JUGADORES) return { error: 'La sala está llena.' };
+    if (this.jugadores.length >= this.max) return { error: 'La sala está llena.' };
     let limpio = limpiarNombre(nombre) || 'Sin nombre';
     const base = limpio;
     for (let i = 2; this.jugadores.some((j) => j.nombre === limpio); i++) limpio = `${base} ${i}`;
@@ -62,10 +73,17 @@ export class Sala {
     const j = this.jugadores.find((x) => x.id === id);
     if (!j || !j.presente) return;
     j.presente = false;
+    this.relevar(id, true);
     this.cambio();
   }
 
   juega(id) { return !!this.partida?.orden.includes(id); }
+
+  // Mientras alguien no está, un bot anda por él.
+  relevar(id, bot) {
+    const j = this.juego === 'gafe' && this.partida?.j[id];
+    if (j) Object.assign(j, { bot, plan: null, salto: j.salto + 1 });
+  }
 
   salir(id) {
     if (this.juega(id)) return this.ausentar(id);
@@ -79,8 +97,28 @@ export class Sala {
     if (!j || !limpio || Date.now() - (j.hablo ?? 0) < 600) return; // sin ráfagas
     j.hablo = Date.now();
     const m = { id, nombre: j.nombre, texto: limpio };
-    this.charla = [...this.charla.slice(-29), m];
-    this.alHablar(m);
+    this.publicar(m);
+    if (this.juego === 'ultima') this.replicar(0.5);
+  }
+
+  publicar(m) {
+    const oye = this.juego === 'gafe' && this.partida ? this.partida.oyen(m.id) : null;
+    if (!oye) this.charla = [...this.charla.slice(-29), m];
+    this.alHablar(m, oye);
+  }
+
+  // De vez en cuando, un bot suelta en el chat una frase de las suyas.
+  replicar(prob, espera = 1500, vale = () => true) {
+    if (Date.now() < (this.fraseLibre ?? 0) || Math.random() > prob) return;
+    const bots = this.jugadores.filter((j) => j.bot && vale(j));
+    if (!bots.length) return;
+    this.fraseLibre = Date.now() + 9000 * this.ritmo;
+    const j = bots[Math.floor(Math.random() * bots.length)];
+    setTimeout(() => {
+      if (!this.jugadores.includes(j) || !vale(j) || this.cerrada) return;
+      const f = decir(j.nombre);
+      this.publicar({ id: j.id, nombre: j.nombre, texto: f.texto, gesto: f.gesto });
+    }, (espera + Math.random() * 1200) * this.ritmo);
   }
 
   recibir(id, a) {
@@ -89,7 +127,7 @@ export class Sala {
     const manda = id === this.anfitrion;
     switch (a.tipo) {
       case 'bot':
-        if (!manda || this.partida || this.jugadores.length >= MAX_JUGADORES) return;
+        if (!manda || this.partida || this.jugadores.length >= this.max) return;
         this.jugadores.push({
           id: `j${this.serie++}`, bot: true, presente: true, victorias: 0,
           nombre: sacarNombre(this.jugadores.map((j) => j.nombre)),
@@ -103,11 +141,25 @@ export class Sala {
         if (!manda || this.partida) return;
         this.acumular = !!a.valor;
         break;
+      case 'mapa':
+        if (!manda || this.partida || !Object.hasOwn(MAPAS, a.valor)) return;
+        this.mapa = a.valor;
+        break;
+      case 'porCabeza':
+        if (!manda || this.partida || ![3, 5, 10].includes(a.valor)) return;
+        this.porCabeza = a.valor;
+        break;
       case 'empezar':
         if (!manda || (this.partida && !this.partida.ganador)) return;
         // Quien se sentó a mirar y se ha ido no entra en la ronda.
         if (this.partida) this.jugadores = this.jugadores.filter((j) => j.presente || this.juega(j.id));
-        if (this.jugadores.length < 2) return;
+        if (this.jugadores.length < JUEGOS[this.juego].min) return;
+        if (this.juego === 'gafe') {
+          this.partida = new Partida({ mapa: this.mapa, porCabeza: this.porCabeza, jugadores: this.jugadores.map((j) => ({ id: j.id, bot: j.bot || !j.presente })) });
+          this.ronda++;
+          this.listo = 0;
+          break;
+        }
         this.partida = nuevaPartida(this.jugadores.map((j) => j.id), { acumular: this.acumular });
         this.ronda++;
         this.listo = Date.now() + REPARTO * this.ritmo;
@@ -121,15 +173,34 @@ export class Sala {
         this.jugadores = this.jugadores.filter((j) => j.presente);
         break;
       default:
+        if (this.juego === 'gafe') { if (!this.partida || !this.accionGafe(() => this.partida.accion(id, a))) return; break; }
         if (!this.partida || Date.now() < this.listo || !this.aplicar(id, a)) return;
     }
     this.cambio();
+  }
+
+  accionGafe(hacer) {
+    const p = this.partida;
+    const { ganador, fase } = p;
+    const cambio = hacer();
+    if (!ganador && p.ganador) {
+      for (const j of p.lista()) if (j.gafe === (p.ganador === 'gafes')) this.jugadores.find((x) => x.id === j.id).victorias++;
+    }
+    if (fase !== p.fase && p.fase === 'reunion') {
+      const habla = (j) => this.partida === p && p.fase === 'reunion' && p.j[j.id]?.vivo;
+      this.fraseLibre = 0;
+      this.replicar(1, 2500, habla);
+      this.fraseLibre = 0;
+      this.replicar(0.7, 9000, habla);
+    }
+    return cambio;
   }
 
   aplicar(id, a) {
     const p = this.partida;
     const acabada = !!p.ganador;
     const vale = actuar(p, id, a, this.nombre);
+    if (vale && this.juego === 'ultima' && (a.tipo === 'uno' || (a.tipo === 'jugar' && /^(\+4|gira)$/.test(p.mesa.at(-1).valor)))) this.replicar(0.35);
     if (vale && !acabada && p.ganador) {
       this.jugadores.find((j) => j.id === p.ganador).victorias++;
     }
@@ -152,6 +223,14 @@ export class Sala {
     const p = this.partida;
     if (!p || p.ganador) { this.limite = 0; this.jugadaVista = null; this.uno = {}; return; }
 
+    if (this.juego === 'gafe') {
+      this.relojes.push(setInterval(() => {
+        const cambio = this.accionGafe(() => p.tick());
+        this.alMundo();
+        if (cambio || p.ganador) this.cambio();
+      }, 100));
+      return;
+    }
     const ahora = Date.now();
     const reparto = Math.max(0, this.listo - ahora);
     const cuando = (t, f) => this.relojes.push(setTimeout(f, Math.max(0, t - ahora)));
@@ -206,13 +285,15 @@ export class Sala {
       yo: id,
       anfitrion: this.anfitrion,
       acumular: this.acumular,
+      mapa: this.mapa,
+      porCabeza: this.porCabeza,
       jugadores: this.jugadores.map(({ id: i, nombre, bot, presente, victorias }) =>
         ({ id: i, nombre, bot, presente, victorias })),
       ronda: this.ronda,
       reparto: Math.max(0, this.listo - Date.now()),
       uno: Object.fromEntries(Object.entries(this.uno).map(([i, u]) => [i, Math.max(0, u.hasta - Date.now())])),
       quedan: this.limite ? Math.max(0, this.limite - Date.now()) : 0,
-      partida: this.partida && vistaPartida(this.partida, id),
+      partida: this.partida && (this.juego === 'gafe' ? this.partida.vista(id) : vistaPartida(this.partida, id)),
     };
   }
 }

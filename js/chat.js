@@ -5,8 +5,8 @@ import { tocar } from './sonido.js';
 const capa = document.getElementById('bocadillos');
 const panel = document.getElementById('chat');
 panel.innerHTML = `<ol class="charla" aria-label="Mensajes" tabindex="0"></ol>
-  <form><label class="oculto" for="mensaje">Escribe a la mesa</label>
-    <input class="campo" id="mensaje" maxlength="${MAX_MENSAJE}" autocomplete="off" enterkeyhint="send" placeholder="Escribe a la mesa">
+  <form><label class="oculto" for="mensaje">Escribe al grupo</label>
+    <input class="campo" id="mensaje" maxlength="${MAX_MENSAJE}" autocomplete="off" enterkeyhint="send" placeholder="Escribe al grupo">
     <button class="boton oro">Enviar</button>
     <button type="button" class="icono" data-cerrar aria-label="Cerrar chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button></form>`;
 const lista = panel.querySelector('ol');
@@ -25,6 +25,7 @@ function apuntar(m) {
   if (m.id === yo) li.className = 'mio-chat';
   const quien = document.createElement('strong');
   quien.textContent = m.id === yo ? 'Tú' : m.nombre;
+  if (m.gesto) li.classList.add('gesto');
   li.append(quien, ` ${m.texto}`);
   lista.append(li);
   while (lista.children.length > 40) lista.firstChild.remove();
@@ -39,19 +40,27 @@ function quitar(id) {
   bocadillos.delete(id);
 }
 
-export function recibirMensaje(m) {
-  apuntar(m);
+export const hayBocadillos = () => bocadillos.size > 0;
+
+// Un bocadillo sin pasar por la lista de mensajes. «gesto»: no son palabras suyas.
+export function mostrarBocadillo(m) {
   quitar(m.id);
   const el = document.createElement('div');
   el.className = 'bocadillo';
   el.dataset.nombre = m.nombre;
   const texto = document.createElement('span');
   texto.textContent = m.texto;
+  if (m.gesto) el.classList.add('gesto');
   el.append(texto);
   capa.append(el);
   // Los mensajes largos se quedan más rato.
   bocadillos.set(m.id, { el, reloj: setTimeout(() => quitar(m.id), 4000 + m.texto.length * 55) });
   colocar();
+}
+
+export function recibirMensaje(m) {
+  apuntar(m);
+  mostrarBocadillo(m);
   if (m.id !== yo) {
     tocar('mensaje');
     if (panel.hidden) { sinLeer++; alLeer(); }
@@ -96,12 +105,12 @@ export function colocar() {
   }
 }
 
-export function abrirChat(si = panel.hidden) {
+export function abrirChat(si = panel.hidden, enfocar = true) {
   panel.hidden = !si;
   if (si) {
     sinLeer = 0;
     lista.scrollTop = lista.scrollHeight;
-    campo.focus({ preventScroll: true });
+    if (enfocar) campo.focus({ preventScroll: true });
   }
   alLeer();
   colocar();

@@ -1,0 +1,201 @@
+// Tres trozos de Madrid, esquemáticos. x crece hacia el este y z hacia el sur; 1 unidad son unos 3 metros.
+// edificios: [x0, z0, x1, z1, alto, color, tipo]   objetos: [tipo, x, z, giro]
+// misiones: { t: título, x, z, j: minijuego, d: datos }
+const COMPRA = {
+  regalo: { pide: 'Llévate lo de la lista', si: ['🧣 Bufanda', '🎧 Cascos', '🧴 Colonia'], no: ['🛞 Rueda', '🪠 Desatascador', '🦞 Bogavante'] },
+  napolitana: { pide: 'Pide el desayuno de la lista', si: ['🥐 Napolitana', '☕ Café con leche', '🍊 Zumo'], no: ['🍣 Sushi', '🌮 Taco', '🥡 Fideos'] },
+  calamares: { pide: 'Monta el bocadillo de calamares', si: ['🥖 Pan', '🦑 Calamares', '🍋 Limón'], no: ['🍫 Chocolate', '🍌 Plátano', '🍓 Fresa'] },
+  cafe: { pide: 'Pide para la oficina', si: ['☕ Cortado', '🥪 Pincho', '💧 Agua'], no: ['🍾 Champán', '🍕 Pizza', '🍦 Helado'] },
+  libro: { pide: 'Encuentra los libros de la lista', si: ['📕 Fortunata y Jacinta', '📗 Luces de bohemia', '📘 La colmena'], no: ['📒 Guía de teléfonos', '📓 Agenda de 1998', '📙 Manual del vídeo'] },
+};
+
+export const MAPAS = {
+  sol: {
+    nombre: 'Sol', lema: 'Del Oso y el Madroño a Doña Manolita', suelo: '#d9cdb8', acera: '#c9baa0',
+    limites: [-36, -34, 36, 23], salida: [0, 3],
+    edificios: [
+      [-36, -3.5, -30, 3, 6, '#e8c9a0'], [-27, -3.5, -20, 3, 7, '#f0d6b0'],
+      [-36, -16, -14, -9, 7, '#e2a98a'], [-36, -30, -14, -20, 8, '#efd9b4'],
+      [-9, -30, -1, -9, 9, '#f2efe6', 'grande'], [4, -30, 14, -9, 7, '#e7bf95'],
+      [19, -30, 36, -5, 8, '#f1d9b8'], [22, 0, 36, 4, 7, '#e3b08c'],
+      [-8, 10, 6, 19, 6, '#d98f73', 'correos'], [11, 9, 20, 19, 7, '#f0d2a6'],
+      [24, 9, 36, 19, 7, '#e6b793'], [-36, 8, -12, 19, 7, '#efcfa2'],
+    ],
+    calles: [
+      ['PUERTA DEL SOL', -4, -7], ['CALLE MAYOR', -28, 5.5], ['CALLE DEL ARENAL', -27, -6.2], ['CALLE DE PRECIADOS', -11.5, -20, 1],
+      ['CALLE DEL CARMEN', 1.5, -18, 1], ['CALLE DE LA MONTERA', 16.5, -18, 1], ['CALLE DE ALCALÁ', 28, -2.5], ['CARRERA DE SAN JERÓNIMO', 28, 6.5],
+      ['CALLE DE CARRETAS', 8.5, 15, 1], ['CALLE DEL CORREO', -10, 15, 1], ['CALLE DE TETUÁN', -25, -18], ['ESPOZ Y MINA', 22, 14, 1], ['HACIA CALLAO', 0, -32],
+    ],
+    objetos: [
+      ['oso', 13, -4], ['caballo', 1, -3], ['mariblanca', -17, -6], ['km0', -1, 8.6], ['cercanias', 8, -6], ['navidad', -8, -4],
+      ['fuente', -14, 0.5], ['farola', -5, 5], ['farola', 6, 5], ['farola', 17, 5], ['farola', -18, 5.5], ['banco', -11, 6.5], ['banco', 12, 6.8],
+      ['quiosco', 18, 1.5], ['arbol', 34, -3.8], ['arbol', 27, 5], ['farola', 3.3, -13], ['farola', -13.3, -26], ['taxi', 32, -1.2, 1], ['taxi', 30, 7.8, 1],
+    ],
+    metro: [[-13, 3.5], [10, 2.5], [16.5, -27]],
+    rotulos: [['Doña Manolita', 4, -23], ['El Corte Inglés', -9, -15], ['La Mallorquina', -20, 0], ['San Ginés', -28.5, -3.5], ['Casa Labra', -21, -16], ['Casa de Diego', 19, -8], ['Real Casa de Correos', -1, 10]],
+    misiones: [
+      { t: 'Compra un décimo en Doña Manolita', x: 3, z: -23, j: 'numero', d: { pide: 'Pide este número de lotería', n: 5 } },
+      { t: 'Compra un regalo en El Corte Inglés', x: -10, z: -15, j: 'compra', d: COMPRA.regalo },
+      { t: 'Hazte una foto con el Oso y el Madroño', x: 13, z: -2, j: 'foto', d: { pide: 'Dispara cuando el oso esté en el centro', cosa: '🐻' } },
+      { t: 'Desayuna una napolitana en La Mallorquina', x: -19, z: 0.5, j: 'compra', d: COMPRA.napolitana },
+      { t: 'Pisa el Kilómetro 0', x: -1, z: 7.6, j: 'foto', d: { pide: 'Planta los pies justo en la placa', cosa: '👣' } },
+      { t: 'Tómate las uvas bajo el reloj', x: 3.5, z: 9, j: 'toques', d: { pide: 'Cómete las 12 uvas', cosa: '🍇', n: 12 } },
+      { t: 'Moja un churro en San Ginés', x: -28.5, z: -1, j: 'aguanta', d: { pide: 'Mantén pulsado y suelta en lo dorado', cosa: '☕', boton: 'Mojar' } },
+      { t: 'Fríe bacalao en Casa Labra', x: -21, z: -17, j: 'aguanta', d: { pide: 'Sácalo cuando esté dorado', cosa: '🐟', boton: 'Freír' } },
+      { t: 'Elige un abanico en Casa de Diego', x: 18.2, z: -8, j: 'memoria', d: { pide: 'Repite el orden de los abanicos', cosas: ['🔴', '🟡', '🟢', '🔵'] } },
+      { t: 'Cuenta las palomas de Carlos III', x: 1, z: -0.8, j: 'cuenta', d: { pide: '¿Cuántas palomas hay?', cosa: '🕊️', otra: '🍂' } },
+    ],
+  },
+  ministerios: {
+    nombre: 'Nuevos Ministerios', lema: 'Entre la Castellana y las torres de AZCA', suelo: '#c9ccd0', acera: '#b4b8be',
+    limites: [-34, -36, 34, 30], salida: [9, 0],
+    edificios: [
+      [-26, -2, -20, 20, 5, '#d8c7a6', 'ministerio'], [-20, 14, -4, 20, 5, '#d8c7a6', 'ministerio'], [-20, -3, -6, 1.5, 5, '#d8c7a6', 'ministerio'],
+      [-13, -18, 1, -9, 6, '#f2efe6', 'grande'], [-4, -28, 1, -21, 13, '#b0683c', 'torre'], [-24, -29, -15, -21, 17, '#eef1f4', 'torre'],
+      [-4, -36, 1, -32, 12, '#5d7f99', 'torre'], [-25, -18, -17, -9, 7, '#cfae90'], [-34, -36, -29, -9, 7, '#d9b79a'], [-34, -4, -30, 30, 6, '#c9a98b'],
+      [21, -36, 34, -9, 8, '#d3b394'], [21, -3, 34, 8, 7, '#e0c3a2'], [22, 13, 34, 24, 6, '#b9674c', 'museo'],
+    ],
+    calles: [
+      ['PASEO DE LA CASTELLANA', 10.5, -16, 1], ['PASEO DE LA CASTELLANA', 10.5, 12, 1], ['RAIMUNDO FERNÁNDEZ VILLAVERDE', -14, -6.3], ['CALLE ORENSE', -27, -22, 1],
+      ['AZCA', -10, -29.5], ['PLAZA DE PABLO RUIZ PICASSO', -9.5, -20], ['PLAZA DE SAN JUAN DE LA CRUZ', 9, 28.5], ['JARDINES DEL MINISTERIO', -11, 3], ['CALLE DE VITRUVIO', 27, 10.5],
+    ],
+    objetos: [
+      ...Array.from({ length: 7 }, (_, i) => ['arco', 1, 1.5 + i * 3]),
+      ['estanque', -12, 8], ['fuente', 9, 24], ['cercanias', -3, -6.5], ['arbol', 5, -30], ['arbol', 5, -23], ['arbol', 5, -13], ['arbol', 5, 5], ['arbol', 5, 15],
+      ['arbol', 16.5, -30], ['arbol', 16.5, -20], ['arbol', 16.5, -12], ['arbol', 16.5, 3], ['arbol', 16.5, 14], ['arbol', -17, 12], ['arbol', -6, 12], ['arbol', -17, 4],
+      ['farola', 4, 0], ['farola', 17, -1], ['farola', -8, -32], ['banco', -9, -22.5], ['banco', -12, 12], ['taxi', 12.5, -8], ['taxi', 8.5, 8], ['taxi', 13, 17], ['quiosco', 18.5, 10], ['esqueleto', 20, 20],
+    ],
+    metro: [[-8, -4.8], [18.5, -6], [-27, -12]],
+    rotulos: [['El Corte Inglés', 1, -13], ['Torre Picasso', -15, -24], ['Castellana 81', 1, -24], ['Torre Europa', 1, -34], ['Museo de Ciencias Naturales', 22, 18], ['Arquería', 1, 11], ['Ministerio', -20, 8]],
+    misiones: [
+      { t: 'Sella un papel en el Ministerio', x: -19, z: 8, j: 'memoria', d: { pide: 'Sella las copias en su orden', cosas: ['🟥', '🟨', '🟩', '🟦'] } },
+      { t: 'Haz una foto de la Arquería', x: 3, z: 11, j: 'foto', d: { pide: 'Dispara con el arco en el centro', cosa: '🏛️' } },
+      { t: 'Compra en El Corte Inglés de Castellana', x: 2, z: -13, j: 'compra', d: COMPRA.regalo },
+      { t: 'Pasa el torno de la línea 8', x: -3, z: -4.6, j: 'aguanta', d: { pide: 'Empuja el torno y suelta en lo dorado', cosa: '🎫', boton: 'Empujar' } },
+      { t: 'Sube a la Torre Picasso', x: -14, z: -25, j: 'numero', d: { pide: 'Marca el código de la visita', n: 4 } },
+      { t: 'Lleva café a una oficina de AZCA', x: -9, z: -24, j: 'compra', d: COMPRA.cafe },
+      { t: 'Cuenta huesos en Ciencias Naturales', x: 20.5, z: 17.5, j: 'cuenta', d: { pide: '¿Cuántos huesos hay?', cosa: '🦴', otra: '🪨' } },
+      { t: 'Pide un deseo en San Juan de la Cruz', x: 9, z: 20.8, j: 'toques', d: { pide: 'Lanza 8 monedas', cosa: '🪙', n: 8 } },
+      { t: 'Cruza la Castellana en verde', x: 17.5, z: -9, j: 'foto', d: { pide: 'Cruza cuando pase por el centro', cosa: '🚶' } },
+      { t: 'Reparte currículums en la calle Orense', x: -27, z: -26, j: 'toques', d: { pide: 'Entrega 10 currículums', cosa: '📄', n: 10 } },
+    ],
+  },
+  atocha: {
+    nombre: 'Atocha', lema: 'La estación, los museos y la Cuesta de Moyano', suelo: '#d6cfc4', acera: '#c3b9aa',
+    limites: [-36, -30, 34, 33], salida: [-5, 4],
+    edificios: [
+      [-31, -19, -15, -8, 7, '#ead9bb', 'reina'], [-10, -30, -4, -9, 7, '#e9b98f'], [9, -16, 27, -7, 7, '#e6d3b3', 'ministerio'],
+      [-31, -4, -17, 1, 5, '#c98d6b'], [-36, 7, -23, 33, 7, '#e4bd97'], [-18, 9, -8, 33, 7, '#efd0a4'], [-36, -30, -14, -23, 7, '#e0b08a'], [31, -16, 34, 4, 6, '#d9b08c'],
+      // paredes de la estación: se entra por el norte y por el oeste
+      [2, 10, 12, 11, 5, '#b5573c', 'muro'], [18, 10, 29, 11, 5, '#b5573c', 'muro'], [2, 11, 3, 17, 4, '#b5573c', 'muro'], [2, 23, 3, 32, 4, '#b5573c', 'muro'], [28, 11, 29, 32, 4, '#b5573c', 'muro'],
+    ],
+    calles: [
+      ['GLORIETA DEL EMPERADOR CARLOS V', 0, 7.5], ['PASEO DEL PRADO', 2.5, -20, 1], ['CALLE DE ATOCHA', -12, -17, 1], ['CUESTA DE MOYANO', 18, -18], ['RONDA DE ATOCHA', -27, 4],
+      ['PASEO DE LAS DELICIAS', -3, 20, 1], ['STA. MARÍA DE LA CABEZA', -20.5, 20, 1], ['PASEO DE LA INFANTA ISABEL', 20, -2], ['ESTACIÓN DE ATOCHA', 15, 29.5], ['REAL JARDÍN BOTÁNICO', 20, -27], ['PLAZA DE SÁNCHEZ BUSTILLO', -21, -6],
+    ],
+    objetos: [
+      ['fuente', 0, 0], ['jardin', 9.5, 20], ['jardin', 21.5, 20], ['caseta', 11, -19.8], ['caseta', 14.5, -19.8], ['caseta', 21, -19.8], ['caseta', 24.5, -19.8],
+      ['flores', 12, -25], ['flores', 18, -25], ['flores', 27, -25], ['arbol', 9, -28], ['arbol', 23, -28], ['arbol', 31, -27], ['arbol', 31, -21], ['arbol', 6.5, -12], ['arbol', 6.5, -20], ['arbol', -2, -14], ['arbol', -2, -24],
+      ['farola', -7, -3], ['farola', 8, 5], ['farola', 22, 5], ['banco', -11, 5], ['banco', 12, 5.5], ['taxi', 14, 1, 1], ['taxi', 20, 3, 1], ['taxi', -24, 5.5, 1], ['quiosco', -13, -3], ['tren', 15.5, 27], ['farola', -20.5, 12],
+    ],
+    metro: [[-11, 1], [6, 7], [25, -4.5]],
+    rotulos: [['El Brillante', -7, -9], ['Museo Reina Sofía', -20, -8], ['Ministerio de Agricultura', 18, -7], ['Conservatorio', -17, -1.5], ['Estación de Atocha', 15, 10], ['Jardín Botánico', 23, -22]],
+    misiones: [
+      { t: 'Riega el jardín tropical', x: 15.5, z: 20, j: 'aguanta', d: { pide: 'Riega y suelta en lo dorado', cosa: '🌴', boton: 'Regar' } },
+      { t: 'Bocadillo de calamares en El Brillante', x: -7, z: -8, j: 'compra', d: COMPRA.calamares },
+      { t: 'Busca libros en la Cuesta de Moyano', x: 18, z: -20.5, j: 'compra', d: COMPRA.libro },
+      { t: 'Sube al Reina Sofía', x: -20, z: -7, j: 'numero', d: { pide: 'Marca el código de tu entrada', n: 4 } },
+      { t: 'Foto con la Fuente de la Alcachofa', x: 0, z: 3.4, j: 'foto', d: { pide: 'Dispara con la fuente en el centro', cosa: '⛲' } },
+      { t: 'Saca el billete del tren', x: 15.5, z: 13, j: 'numero', d: { pide: 'Escribe tu localizador', n: 5 } },
+      { t: 'Cuenta columnas en el Ministerio', x: 17, z: -6, j: 'cuenta', d: { pide: '¿Cuántas columnas hay?', cosa: '🏛️', otra: '🌿' } },
+      { t: 'Huele las flores del Botánico', x: 23, z: -23.5, j: 'toques', d: { pide: 'Huele 8 flores', cosa: '🌷', n: 8 } },
+      { t: 'Afina en el Conservatorio', x: -16, z: -1.5, j: 'memoria', d: { pide: 'Repite la melodía', cosas: ['🎻', '🎹', '🎺', '🥁'] } },
+      { t: 'Da de comer a los gorriones del Prado', x: 2, z: -16, j: 'toques', d: { pide: 'Echa 9 migas', cosa: '🐤', n: 9 } },
+    ],
+  },
+};
+
+// Hueco que ocupa cada objeto (medio ancho, medio fondo). Los que no salen se pueden pisar.
+const BULTO = { oso: [1, .8], caballo: [1.2, 1], mariblanca: [.7, .7], cercanias: [1.8, 1], navidad: [1.5, 1.5], fuente: [2.2, 2.2], farola: [.25, .25], banco: [.9, .4], quiosco: [.9, .8], arbol: [.4, .4], taxi: [.9, 1.7], arco: [.5, .5], estanque: [4, 2.5], esqueleto: [.8, 1], jardin: [3.5, 6], caseta: [1.2, .7], flores: [1.8, 1], tren: [8, 1] };
+
+export const RADIO = 0.45;
+export function solidos(clave) {
+  const m = MAPAS[clave];
+  return [...m.edificios.map(([a, b, c, d]) => [a, b, c, d]),
+    ...m.objetos.filter(([t]) => BULTO[t]).map(([t, x, z, g]) => {
+      const [w, d] = g ? [...BULTO[t]].reverse() : BULTO[t];
+      return [x - w, z - d, x + w, z + d];
+    })];
+}
+export function libre(clave, lista, x, z, r = RADIO) {
+  const [a, b, c, d] = MAPAS[clave].limites;
+  if (x < a + r || z < b + r || x > c - r || z > d - r) return false;
+  return !lista.some((s) => x > s[0] - r && x < s[2] + r && z > s[1] - r && z < s[3] + r);
+}
+// Avanza resbalando por las paredes.
+export function mover(clave, lista, x, z, dx, dz) {
+  if (libre(clave, lista, x + dx, z)) x += dx;
+  if (libre(clave, lista, x, z + dz)) z += dz;
+  return [x, z];
+}
+
+// Cuadrícula para que los bots encuentren el camino.
+export class Rejilla {
+  constructor(clave) {
+    const [a, b, c, d] = MAPAS[clave].limites;
+    Object.assign(this, { x0: a, z0: b, w: c - a, h: d - b, campos: new Map() });
+    const lista = solidos(clave);
+    this.paso = new Uint8Array(this.w * this.h);
+    for (let k = 0; k < this.paso.length; k++) {
+      this.paso[k] = libre(clave, lista, a + (k % this.w) + 0.5, b + Math.floor(k / this.w) + 0.5, 0.48) ? 1 : 0;
+    }
+  }
+  casilla(x, z) {
+    const cx = Math.floor(x - this.x0);
+    const cz = Math.floor(z - this.z0);
+    const k = cz * this.w + cx;
+    if (this.paso[k]) return k;
+    let mejor = -1;
+    let dist = 1e9;
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+      const nx = cx + i;
+      const nz = cz + j;
+      if (nx < 0 || nz < 0 || nx >= this.w || nz >= this.h) continue;
+      const n = nz * this.w + nx;
+      const d = (this.x0 + nx + 0.5 - x) ** 2 + (this.z0 + nz + 0.5 - z) ** 2;
+      if (this.paso[n] && d < dist) { dist = d; mejor = n; }
+    }
+    return mejor;
+  }
+  // Distancia de cada casilla al destino.
+  campo(x, z) {
+    const meta = this.casilla(x, z);
+    if (this.campos.has(meta)) return this.campos.get(meta);
+    const dist = new Int16Array(this.paso.length).fill(-1);
+    const cola = [meta];
+    dist[meta] = 0;
+    for (let i = 0; i < cola.length; i++) {
+      const k = cola[i];
+      const cx = k % this.w;
+      for (const [n, vale] of [[k - 1, cx > 0], [k + 1, cx < this.w - 1], [k - this.w, k >= this.w], [k + this.w, k < this.paso.length - this.w]]) {
+        if (vale && this.paso[n] && dist[n] < 0) { dist[n] = dist[k] + 1; cola.push(n); }
+      }
+    }
+    if (this.campos.size > 60) this.campos.clear();
+    this.campos.set(meta, dist);
+    return dist;
+  }
+  // Punto al que caminar ahora para acercarse al destino.
+  siguiente(x, z, dist) {
+    const k = this.casilla(x, z);
+    let mejor = k;
+    const cx = k % this.w;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const n = k + j * this.w + i;
+      if (cx + i < 0 || cx + i >= this.w || n < 0 || n >= dist.length || dist[n] < 0) continue;
+      if (i && j && !(this.paso[k + i] && this.paso[k + j * this.w])) continue;
+      if (dist[n] < dist[mejor]) mejor = n;
+    }
+    return [this.x0 + (mejor % this.w) + 0.5, this.z0 + Math.floor(mejor / this.w) + 0.5];
+  }
+}

@@ -103,7 +103,7 @@ export function animarFondo() {
       previo = ms;
       if (salto < 1000) lentos = salto > 70 ? lentos + 1 : Math.max(0, lentos - 0.5);
       if (lentos > 40) return parar();
-      if (ms - ultimo < 30) return;
+      if (ms - ultimo < 30 || document.body.classList.contains('jugando-gafe')) { previo = ms; return; }
       ultimo = ms;
       gl.uniform1f(uT, (ms / 1000) % 3600);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
