@@ -5,6 +5,7 @@ import { sacarNombre } from './bots.js';
 import { Partida } from './gafe.js';
 import { MAPAS } from './mapas.js';
 import { decir } from './frases.js';
+import { aspectoDeBot, limpiarAspecto } from './personaje.js';
 
 export const JUEGOS = {
   ultima: { nombre: 'La Última', min: 2, max: 8 },
@@ -48,7 +49,7 @@ export class Sala {
   nombre = (id) => this.jugadores.find((j) => j.id === id)?.nombre ?? '?';
 
   // Devuelve { id } o { error }. El token solo lo conoce su dueño y sirve para volver.
-  entrar(token, nombre) {
+  entrar(token, nombre, aspecto) {
     if (typeof token !== 'string' || token.length < 8) return { error: 'No se ha podido entrar.' };
     const ya = this.porToken(token);
     if (ya) {
@@ -62,7 +63,7 @@ export class Sala {
     let limpio = limpiarNombre(nombre) || 'Sin nombre';
     const base = limpio;
     for (let i = 2; this.jugadores.some((j) => j.nombre === limpio); i++) limpio = `${base} ${i}`;
-    const j = { id: `j${this.serie++}`, token, nombre: limpio, bot: false, presente: true, victorias: 0 };
+    const j = { id: `j${this.serie++}`, token, nombre: limpio, bot: false, presente: true, victorias: 0, aspecto: limpiarAspecto(aspecto) };
     this.jugadores.push(j);
     this.anfitrion ??= j.id;
     this.cambio();
@@ -128,11 +129,18 @@ export class Sala {
     switch (a.tipo) {
       case 'bot':
         if (!manda || this.partida || this.jugadores.length >= this.max) return;
-        this.jugadores.push({
-          id: `j${this.serie++}`, bot: true, presente: true, victorias: 0,
-          nombre: sacarNombre(this.jugadores.map((j) => j.nombre)),
-        });
+        {
+          const nombre = sacarNombre(this.jugadores.map((j) => j.nombre));
+          this.jugadores.push({ id: `j${this.serie++}`, bot: true, presente: true, victorias: 0, nombre, aspecto: aspectoDeBot(nombre) });
+        }
         break;
+      case 'aspecto': {
+        // Cada uno cambia solo el suyo.
+        const j = this.jugadores.find((x) => x.id === id);
+        if (!j) return;
+        j.aspecto = limpiarAspecto(a.valor);
+        break;
+      }
       case 'quitar':
         if (!manda || this.partida || a.id === this.anfitrion) return;
         this.jugadores = this.jugadores.filter((j) => j.id !== a.id);
@@ -287,8 +295,8 @@ export class Sala {
       acumular: this.acumular,
       mapa: this.mapa,
       porCabeza: this.porCabeza,
-      jugadores: this.jugadores.map(({ id: i, nombre, bot, presente, victorias }) =>
-        ({ id: i, nombre, bot, presente, victorias })),
+      jugadores: this.jugadores.map(({ id: i, nombre, bot, presente, victorias, aspecto }) =>
+        ({ id: i, nombre, bot, presente, victorias, aspecto })),
       ronda: this.ronda,
       reparto: Math.max(0, this.listo - Date.now()),
       uno: Object.fromEntries(Object.entries(this.uno).map(([i, u]) => [i, Math.max(0, u.hasta - Date.now())])),

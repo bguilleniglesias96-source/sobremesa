@@ -1,5 +1,6 @@
 // Pantalla de «El Gafe»: une el mundo 3D, los mandos, la votación y las misiones.
-import { Mundo3D, ROPA, plano } from './gafe3d.js';
+import { Mundo3D, plano } from './gafe3d.js';
+import { ROPA } from './personaje.js';
 import { MAPAS, mover, solidos } from './mapas.js';
 import { ALCANCE, CERCA, VELOCIDAD } from './gafe.js';
 import { abrirMision, cerrarMision, hayMision } from './misiones.js';
@@ -9,6 +10,12 @@ import { tocar, vibrar } from './sonido.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const METROS = 3;
+const OFICIO = {
+  medico: ['Médico de la Seguridad Social', 'Una vez por partida puedes levantar a alguien del suelo. Sin cita previa.'],
+  hacienda: ['Inspector de Hacienda', 'Ponte junto a alguien y mira cuántas misiones ha hecho de verdad. El gafe nunca hace ninguna.'],
+  metro: ['Técnico de Metro', 'Tienes llave: puedes viajar de una boca de metro a otra.'],
+  portera: ['Portera de la finca', 'Te enteras de todo: cuando alguien cae, oyes por dónde ha sido.'],
+};
 
 export class PantallaGafe {
   constructor(raiz, { enviar, barra }) {
@@ -21,6 +28,7 @@ export class PantallaGafe {
       <canvas class="g-mini" role="img" aria-label="Plano del barrio"></canvas>
       <div class="g-palanca"><i></i></div>
       <div class="g-acciones"></div>
+      <div class="g-noche" hidden></div><p class="g-nota" role="status"></p>
       <div class="g-panel" hidden></div>
     </main>`;
     this.q = (s) => raiz.querySelector(s);
@@ -40,7 +48,9 @@ export class PantallaGafe {
   }
 
   nombre(id) { return this.v.jugadores.find((j) => j.id === id)?.nombre ?? '?'; }
-  aspecto = (id) => Math.max(0, this.v.partida.orden.indexOf(id));
+  aspecto = (id) => this.v.jugadores.find((j) => j.id === id)?.aspecto ?? { cuerpo: 0, ropa: 0, pantalon: 0, piel: 0, pelo: 0, peinado: 0, extra: 0 };
+  esBot = (id) => !!this.v.jugadores.find((j) => j.id === id)?.bot;
+  color = (id) => ROPA[this.aspecto(id).ropa];
 
   controles() {
     const suelta = () => { this.teclas.clear(); this.palanca = null; };
@@ -51,8 +61,9 @@ export class PantallaGafe {
       const k = e.key.toLowerCase();
       if (MAPA_TECLAS[k] && !hayMision()) { this.teclas.add(MAPA_TECLAS[k]); e.preventDefault(); }
       if (e.repeat || hayMision() || e.target.closest?.('button')) return;
-      const letra = { e: 0, ' ': 0, q: 1, f: 2 }[k];
-      if (letra !== undefined) { const b = this.q('.g-acciones').children[letra]; if (b && !b.disabled) { e.preventDefault(); this.hacer(b.dataset.g); } }
+      const cuales = { e: ['reanimar', 'denunciar', 'mision'], ' ': ['reanimar', 'denunciar', 'mision'], q: ['gafar', 'inspeccionar'], f: ['metro'], r: ['apagon', 'urgencia'] }[k];
+      const b = cuales?.map((g) => this.q(`.g-acciones [data-g="${g}"]:not(:disabled)`)).find(Boolean);
+      if (b) { e.preventDefault(); this.hacer(b.dataset.g, b); }
     };
     this.arriba = (e) => { const t = MAPA_TECLAS[e.key.toLowerCase()]; if (t) this.teclas.delete(t); };
     addEventListener('keydown', this.abajo);
@@ -103,8 +114,9 @@ export class PantallaGafe {
       this.suelta();
       abrirMision(MAPAS[p.mapa].misiones[i], () => { this.enviar({ tipo: 'mision', i }); tocar('color'); });
     } else if (que === 'gafar') { this.enviar({ tipo: 'gafar', a: this.presa }); vibrar(60); }
+    else if (que === 'inspeccionar') this.enviar({ tipo: que, a: this.vecino });
     else if (que === 'voto') { this.enviar({ tipo: 'voto', a: b.dataset.id || null }); }
-    else if (['denunciar', 'metro', 'urgencia'].includes(que)) this.enviar({ tipo: que });
+    else if (['denunciar', 'metro', 'urgencia', 'reanimar', 'apagon'].includes(que)) this.enviar({ tipo: que });
     else if (['empezar', 'sala'].includes(que)) this.enviar({ tipo: que });
   }
 
@@ -117,11 +129,12 @@ export class PantallaGafe {
       this.ronda = v.ronda;
       this.m3?.cerrar();
       cerrarMision();
-      this.m3 = new Mundo3D(this.q('.g3d'), p.mapa, this.aspecto);
+      this.m3 = new Mundo3D(this.q('.g3d'), p.mapa, this.aspecto, this.esBot);
       this.sol = solidos(p.mapa);
       this.pos = null;
       this.salto = -1;
-      this.cartaHasta = Date.now() + 5200;
+      this.cartaHasta = Date.now() + 7500;
+      this.avisoVisto = 0;
       this.fondoMini = null;
       this.dibujarMini();
       this.hablado.clear();
@@ -129,6 +142,24 @@ export class PantallaGafe {
     }
     this.hasta = p.quedan ? Date.now() + p.quedan : 0;
     this.listo = Date.now() + p.enfriar;
+    this.oficioListo = Date.now() + p.oficioEspera;
+    this.apagonListo = Date.now() + p.apagonEspera;
+    const eraDeNoche = this.nocheHasta > Date.now();
+    this.nocheHasta = p.apagon ? Date.now() + p.apagon : 0;
+    if (p.apagon && !eraDeNoche) { this.nota('¡Apagón! Se ha ido la luz en el barrio.'); tocar('multa'); }
+    if (p.aviso && p.aviso.n > this.avisoVisto) {
+      this.avisoVisto = p.aviso.n;
+      const x = p.aviso;
+      const de = x.de && this.nombre(x.de);
+      this.nota({
+        renta: `${de} ha declarado ${x.hechas} de ${x.total} misiones.`,
+        golpe: `Has oído un golpe cerca de ${x.sitio}.`,
+        reanimado: `${de} te ha levantado. ¡Sigues en juego!`,
+        reanimaste: `Has levantado a ${de}. Pregúntale qué ha visto.`,
+      }[x.t]);
+      tocar('entra');
+      vibrar(80);
+    }
     const pend = p.papel === 'vecino' ? p.misiones.filter((m) => !m.ok).map((m) => m.i) : [];
     this.pendientes = pend;
     this.m3.marcar(pend);
@@ -149,9 +180,17 @@ export class PantallaGafe {
     this.pintarPanel();
   }
 
+  nota(t) {
+    const e = this.q('.g-nota');
+    e.textContent = t;
+    e.classList.add('ver');
+    clearTimeout(this.relojNota);
+    this.relojNota = setTimeout(() => e.classList.remove('ver'), 6500);
+  }
+
   mundo(m) {
     this.mund = m;
-    if (m.x !== undefined && m.s !== this.salto) {
+    if (m.x != null && m.s !== this.salto) {
       this.salto = m.s;
       this.pos = { x: m.x, z: m.z, r: this.pos?.r ?? 0 };
     }
@@ -191,6 +230,9 @@ export class PantallaGafe {
     const foco = this.pos ?? (primero ? { x: primero[1], z: primero[2] } : { x: 0, z: 0 });
     this.m3.cuadro(dt, foco, yo);
     this.ponerNombres(lista);
+    const noche = this.nocheHasta > Date.now() && p.fase === 'calle';
+    this.q('.g-noche').hidden = !noche || !p.vivo || p.papel === 'gafe';
+    this.m3.oscurecer(noche);
     if (hayBocadillos()) colocar();
     this.cada = (this.cada ?? 0) + dt;
     if (this.cada > 0.12) { this.cada = 0; this.lento(foco); }
@@ -238,7 +280,18 @@ export class PantallaGafe {
     const calle = p.fase === 'calle';
     if (calle && this.cercaMision !== null) bs.push(['mision', 'Hacer misión', 'oro']);
     if (calle && p.vivo) {
-      if (this.mund.e.some((e) => cerca(e[1], e[2], CERCA))) bs.push(['denunciar', '¡Una estatua!', 'pillar']);
+      const t = (hasta) => Math.ceil((hasta - Date.now()) / 1000);
+      if (this.mund.e.some((e) => cerca(e[1], e[2], CERCA))) {
+        bs.push(['denunciar', '¡Dar la voz!', 'pillar']);
+        if (p.oficio === 'medico' && !p.usado) bs.push(['reanimar', 'Levantarle', 'verde']);
+      }
+      if (p.oficio === 'hacienda') {
+        const v = this.mund.j.filter((o) => !o[4] && cerca(o[1], o[2], CERCA)).sort((a, b) => Math.hypot(a[1] - foco.x, a[2] - foco.z) - Math.hypot(b[1] - foco.x, b[2] - foco.z))[0];
+        this.vecino = v?.[0];
+        const s = t(this.oficioListo);
+        bs.push(['inspeccionar', s > 0 ? `Inspeccionar (${s})` : 'Inspeccionar', 'verde', s > 0 || !v]);
+      }
+      if (p.oficio === 'metro' && M.metro.some(([x, z]) => cerca(x, z, CERCA))) { const s = t(this.oficioListo); bs.push(['metro', s > 0 ? `Metro (${s})` : 'Ir en metro', 'verde', s > 0]); }
       if (p.papel === 'gafe') {
         const s = Math.ceil((this.listo - Date.now()) / 1000);
         const presa = this.mund.j.filter((o) => !o[4] && !p.gafes.includes(o[0]) && cerca(o[1], o[2], ALCANCE))
@@ -246,6 +299,8 @@ export class PantallaGafe {
         this.presa = presa?.[0];
         bs.push(['gafar', s > 0 ? `Gafar (${s})` : 'Gafar', 'pillar', s > 0 || !presa]);
         if (M.metro.some(([x, z]) => cerca(x, z, CERCA))) bs.push(['metro', 'Ir en metro', '']);
+        const n = t(this.apagonListo);
+        bs.push(['apagon', n > 0 ? `Apagón (${n})` : 'Apagón', '', n > 0]);
       }
       if (p.urgencia && cerca(...M.salida, CERCA + 1)) bs.push(['urgencia', 'Convocar reunión', '']);
     }
@@ -310,20 +365,20 @@ export class PantallaGafe {
   pintarPanel() {
     const p = this.v.partida;
     const panel = this.q('.g-panel');
-    const cara = (id) => `<i class="g-cara" style="--c:${ROPA[this.aspecto(id) % ROPA.length]}"></i>`;
+    const cara = (id) => `<i class="g-cara" style="--c:${this.color(id)}"></i>`;
     let html = '';
     let clase = '';
     if (p.fase === 'reunion') {
-      const puedo = p.vivo && p.mio === undefined;
+      const puedo = p.vivo && !p.haVotado;
       const de = this.nombre(p.motivo.de);
       html = `<h2>¿Quién es el gafe? <span class="g-reloj"></span></h2>
-        <p>${p.motivo.estatua ? `${esc(de)} ha encontrado la estatua de ${esc(this.nombre(p.motivo.estatua))}.` : `${esc(de)} ha convocado una reunión.`}</p>
+        <p>${p.motivo.cuerpo ? `${esc(de)} ha encontrado a ${esc(this.nombre(p.motivo.cuerpo))} en el suelo.` : `${esc(de)} ha convocado una reunión.`}</p>
         <ul class="g-voto">${p.orden.map((id) => {
           const caido = p.caidos.includes(id);
-          return `<li class="${caido ? 'caido' : ''}" data-habla="${id}"><button data-g="voto" data-id="${id}" ${puedo && !caido ? '' : 'disabled'} ${p.mio === id ? 'aria-pressed="true"' : ''}>
-            ${cara(id)}<span>${esc(this.nombre(id))}${id === this.v.yo ? ' (tú)' : ''}</span>${p.votado.includes(id) ? '<b>Ha votado</b>' : ''}</button></li>`;
+          return `<li class="${caido ? 'caido' : ''}" data-habla="${id}"><button data-g="voto" data-id="${id}" ${puedo && !caido ? '' : 'disabled'} ${p.haVotado && p.mio === id ? 'aria-pressed="true"' : ''}>
+            ${cara(id)}<span>${esc(this.nombre(id))}${id === this.v.yo ? ' (tú)' : ''}</span><b>Ha votado</b></button></li>`;
         }).join('')}</ul>
-        ${puedo ? '<button class="boton" data-g="voto">No votar a nadie</button>' : `<p>${p.vivo ? 'Voto enviado.' : 'Ya no votas, pero puedes hablar con los demás que han caído.'}</p>`}`;
+        ${puedo ? '<button class="boton" data-g="voto">No votar a nadie</button>' : `<p>${p.vivo ? 'Voto enviado. Esperando al resto.' : 'Ya no votas, pero puedes hablar con los demás que han caído.'}</p>`}`;
     } else if (p.fase === 'resultado') {
       const r = p.resultado;
       const votos = Object.entries(r.votos).reduce((a, [, v]) => { a[v ?? ''] = (a[v ?? ''] || 0) + 1; return a; }, {});
@@ -339,13 +394,15 @@ export class PantallaGafe {
     } else if (this.cartaHasta) {
       clase = p.papel === 'gafe' ? 'carta-gafe' : 'carta-rol';
       const otros = p.gafes.filter((i) => i !== this.v.yo).map((i) => esc(this.nombre(i)));
-      html = p.papel === 'gafe' ? `<h2>Eres el gafe</h2><p>Acércate a alguien que esté solo y gáfalo: se convertirá en estatua. Puedes moverte en metro.${otros.length ? ` Tu cómplice es ${otros.join(' y ')}.` : ''}</p>`
-        : p.papel === 'vecino' ? '<h2>Eres vecino</h2><p>Haz tus misiones, marcadas en amarillo. Si ves una estatua, avisa. Y vigila: alguien es gafe.</p>'
+      html = p.papel === 'gafe' ? `<h2>Eres el gafe</h2><p>Acércate a alguien que esté solo y gáfalo: se irá al suelo. Puedes moverte en metro y provocar un apagón.${otros.length ? ` Tu cómplice es ${otros.join(' y ')}.` : ''}</p>`
+        : p.papel === 'vecino' ? `<h2>${p.oficio ? OFICIO[p.oficio][0] : 'Eres vecino'}</h2><p>${p.oficio ? OFICIO[p.oficio][1] : 'Sin oficio, pero con buen ojo.'} Haz tus misiones, marcadas en amarillo, y si ves a alguien en el suelo, da la voz.</p>`
           : '<h2>Estás mirando</h2><p>Juegas en la próxima partida.</p>';
     }
     panel.className = `g-panel ${clase} ${p.fase}`;
     panel.hidden = !html;
     if (html !== this.htmlPanel) { this.htmlPanel = html; panel.innerHTML = html; }
+    // Los «Ha votado» se marcan aparte: así la lista no se rehace justo cuando alguien la está tocando.
+    for (const li of panel.querySelectorAll('.g-voto li')) li.classList.toggle('voto', p.votado.includes(li.dataset.habla));
     this.raiz.firstElementChild.classList.toggle('parado', p.fase !== 'calle');
     colocar();
   }
@@ -358,6 +415,7 @@ export class PantallaGafe {
     removeEventListener('blur', this.suelta);
     removeEventListener('resize', this.alMedir);
     cerrarMision();
+    clearTimeout(this.relojNota);
     this.m3?.cerrar();
     this.raiz.onclick = null;
   }

@@ -7,6 +7,8 @@ import { limpiar, caja, volar, repartir, cartel, flotar, lluvia, quieto } from '
 import { activo, alternar, ambientar, tocar, vibrar } from './sonido.js';
 import { animarFondo } from './fondo.js';
 import { MAPAS } from './mapas.js';
+import { ROPA, aspectoAlAzar, limpiarAspecto } from './personaje.js';
+import { abrirEditor } from './editor.js';
 import { abrirChat, cerrarChat, colocar, conectarChat, ponerCharla, porLeer, recibirMensaje, soyYo } from './chat.js';
 
 document.body.insertAdjacentHTML('afterbegin', sprite());
@@ -37,6 +39,9 @@ const enCamino = new Set(); // cartas mías que aún vuelan desde el mazo
 const recientes = new Set(); // cartas mías recién llegadas, para resaltarlas
 let reparto = null; // { ronda, tiene: { jugador: cartas ya recibidas } } mientras se reparte
 let juegoNuevo = 'ultima';
+let aspecto;
+try { aspecto = limpiarAspecto(JSON.parse(localStorage.getItem('sobremesa.aspecto')) ?? aspectoAlAzar()); } catch { aspecto = aspectoAlAzar(); }
+poner(localStorage, 'sobremesa.aspecto', JSON.stringify(aspecto));
 let gafe = null; // pantalla de «El Gafe», mientras se juega
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -86,7 +91,8 @@ function pantallaMenu() {
     <div class="p-mandos">${mandos()}</div>
     <header class="marca"><h1>Sobremesa</h1><p>Minijuegos para jugar con tus amigos, cada uno desde su móvil. Crea una sala y pasa el enlace.</p></header>
     <section class="p-nombre"><label for="nombre">¿Cómo te llamas?</label>
-      <input class="campo" id="nombre" maxlength="16" autocomplete="nickname" value="${esc(nombre)}"></section>
+      <input class="campo" id="nombre" maxlength="16" autocomplete="nickname" value="${esc(nombre)}">
+      <button class="boton" data-hacer="personaje">Cambiar mi personaje</button></section>
     <section class="p-juegos" aria-label="Juegos">${FICHAS.map((f) => `<article class="p-juego">
       <img src="img/${f.id}.webp" alt="${f.alt}" width="800" height="500">
       <div><h2>${JUEGOS[f.id].nombre}</h2><p>${f.lema}</p><p class="nota">De ${JUEGOS[f.id].min} a ${JUEGOS[f.id].max} jugadores, con amigos o con bots</p>
@@ -142,7 +148,8 @@ function pantallaSala() {
       <p class="nota">${textoEstado() || (mando ? 'Deja esta página abierta: la partida vive en tu dispositivo.' : `Cuando ${esc(jefe)} empiece, entrarás en la mesa.`)}</p>
     </section>
     <section class="hoja"><h2>${v.jugadores.length} de ${max} jugadores</h2>
-      <ul class="lista">${v.jugadores.map((j) => `<li><span class="quien" data-habla="${j.id}">${esc(j.nombre)} <span class="nota">${detalle(j)}</span></span>
+      <button class="boton" data-hacer="personaje">Cambiar mi personaje</button>
+      <ul class="lista">${v.jugadores.map((j) => `<li><i class="g-cara" style="--c:${ROPA[j.aspecto?.ropa ?? 0]}"></i><span class="quien" data-habla="${j.id}">${esc(j.nombre)} <span class="nota">${detalle(j)}</span></span>
         ${mando && j.id !== v.yo ? `<button class="quitar" data-hacer="quitar" data-id="${j.id}" aria-label="Quitar a ${esc(j.nombre)}">Quitar</button>` : ''}</li>`).join('')}</ul>
       ${mando ? `<button class="boton" data-hacer="bot" ${lleno ? 'disabled' : ''}>Añadir un bot</button>` : ''}
     </section>
@@ -169,7 +176,6 @@ function lugar(k, total) {
 }
 
 // Las cartas que le quedan a un rival, boca abajo y abiertas en torno a su retrato.
-const TONOS_CARA = ['#a3173a', '#1b3da6', '#0a6446', '#7a3fa0', '#a8581a', '#136a7c', '#8a6d14', '#5b5f6e'];
 function abanico(n) {
   const ver = Math.min(n, 16);
   const paso = Math.min(17, 168 / Math.max(ver - 1, 1));
@@ -259,7 +265,7 @@ function pantallaMesa() {
         const globo = p.ganador === j.id ? 'Gana' : reparto || p.ganador ? '' : p.avisos[j.id] ? '¡UNO!' : p.sinAvisar[j.id] ? '¿UNO?' : '';
         return `<li data-sitio="${j.id}" class="asiento ${toca ? 'turno' : ''} ${j.presente ? '' : 'ausente'} ${cuantas(j.id) === 1 && !reparto ? 'una' : ''}" ${toca ? 'aria-current="true"' : ''}
           style="left:${50 + x * 50}%;top:${50 + y * 50}%;transform:translate(${-50 - x * 50}%,${-50 - y * 50}%)">
-          <div class="figura" data-habla="${j.id}" style="--tono:${TONOS_CARA[p.orden.indexOf(j.id) % TONOS_CARA.length]}">
+          <div class="figura" data-habla="${j.id}" style="--tono:color-mix(in srgb, ${ROPA[j.aspecto?.ropa ?? 0]} 72%, #000)">
             <div class="abanico" role="img" aria-label="${cuantas(j.id)} cartas">${abanico(cuantas(j.id))}</div>
             <span class="cara" aria-hidden="true">${esc(iniciales(j.nombre))}</span>
             ${toca && finTurno ? `<svg class="tiempo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finTurno, TIEMPO_TURNO)}"/></svg>` : ''}</div>
@@ -483,7 +489,7 @@ function volverAlMenu() {
 function abrirSala(anfitrion) {
   if (!globalThis.Peer) return avisar('No se ha cargado la conexión. Recarga la página.');
   history.replaceState(null, '', `#sala=${codigo}`);
-  const datos = { codigo, juego: juegoNuevo, token, nombre, alVer, alEstado, alHablar: recibirMensaje, alCharla: ponerCharla,
+  const datos = { codigo, juego: juegoNuevo, token, aspecto, nombre, alVer, alEstado, alHablar: recibirMensaje, alCharla: ponerCharla,
     alMundo: (m) => gafe?.mundo?.(m),
     alFuera: (motivo) => { volverAlMenu(); avisar(motivo); } };
   vista = null;
@@ -530,6 +536,13 @@ app.addEventListener('click', (e) => {
   if (!b || b.disabled) return;
   const hacer = b.dataset.hacer;
   if (hacer === 'chat') abrirChat();
+  else if (hacer === 'personaje') {
+    abrirEditor(aspecto, (a) => {
+      aspecto = a;
+      poner(localStorage, 'sobremesa.aspecto', JSON.stringify(a));
+      sesion?.enviar({ tipo: 'aspecto', valor: a });
+    });
+  }
   else if (hacer === 'musica' || hacer === 'efectos') {
     // Solo se cambia el botón, para no borrar lo que se esté escribiendo.
     alternar(hacer);

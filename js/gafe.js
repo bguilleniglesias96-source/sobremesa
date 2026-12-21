@@ -1,4 +1,4 @@
-// «El Gafe»: uno (o dos) traen mala suerte. A quien tocan se queda de estatua viviente.
+// «El Gafe»: uno (o dos) traen mala suerte. A quien tocan se va al suelo.
 // Sin pantalla ni red. El tiempo entra como argumento para poder probarlo.
 import { MAPAS, Rejilla, libre, mover, solidos } from './mapas.js';
 
@@ -8,6 +8,13 @@ export const CERCA = 3;
 export const VISTA = 17;
 export const OIDO = 9;
 const ENFRIAR = 30000;
+const INSPECCION = 25000;
+const BILLETE = 12000;
+const APAGON = 14000;
+const APAGON_ESPERA = 50000;
+export const VISTA_A_OSCURAS = 6;
+// Oficios de los vecinos, uno de cada como mucho.
+export const OFICIOS = ['medico', 'hacienda', 'metro', 'portera'];
 const REUNION = 60000;
 const RESULTADO = 7000;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -17,18 +24,23 @@ export class Partida {
   constructor({ mapa, jugadores, porCabeza = 5, ahora = Date.now(), azar = Math.random }) {
     const m = MAPAS[mapa];
     Object.assign(this, {
-      tipo: 'gafe', mapa, azar, orden: jugadores.map((j) => j.id), j: {}, estatuas: [], fase: 'calle', hasta: 0,
-      votos: {}, votoBot: {}, motivo: null, resultado: null, ganador: null, sabidos: [], antes: ahora, empezo: ahora,
+      tipo: 'gafe', mapa, azar, orden: jugadores.map((j) => j.id), j: {}, cuerpos: [], fase: 'calle', hasta: 0,
+      votos: {}, votoBot: {}, motivo: null, resultado: null, ganador: null, sabidos: [], apagon: 0, apagonListo: ahora + APAGON_ESPERA * 0.6, antes: ahora, empezo: ahora,
       rejilla: new Rejilla(mapa), solidos: solidos(mapa), m,
     });
     const barajar = (l) => l.map((v) => [azar(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
     const gafes = new Set(barajar(this.orden).slice(0, this.orden.length >= 8 ? 2 : 1));
     for (const { id, bot } of jugadores) {
       const mis = barajar(m.misiones.map((_, i) => i)).slice(0, porCabeza).map((i) => ({ i, ok: false }));
-      this.j[id] = { id, bot, gafe: gafes.has(id), vivo: true, fuera: false, mis, listo: ahora + ENFRIAR * 0.7, urgencia: true, salto: 0, x: 0, z: 0, r: 0, plan: null, visto: {} };
+      this.j[id] = { id, bot, gafe: gafes.has(id), vivo: true, fuera: false, mis, listo: ahora + ENFRIAR * 0.7, urgencia: true, salto: 0, oficio: null, usado: false, oficioListo: ahora + 8000, aviso: null, x: 0, z: 0, r: 0, plan: null, visto: {} };
     }
+    const vecinos = barajar(this.lista().filter((j) => !j.gafe));
+    barajar(OFICIOS).slice(0, Math.max(1, vecinos.length - 1)).forEach((o, k) => { vecinos[k].oficio = o; });
     this.colocarTodos();
   }
+
+  // Nota privada para un jugador.
+  avisar(j, aviso) { j.aviso = { ...aviso, n: (j.aviso?.n ?? 0) + 1 }; }
 
   lista() { return this.orden.map((i) => this.j[i]); }
   vivos() { return this.lista().filter((j) => j.vivo); }
@@ -85,15 +97,42 @@ export class Partida {
     if (a.tipo === 'gafar') return this.gafar(j, this.j[a.a], ahora);
     if (a.tipo === 'metro') {
       const k = this.m.metro.findIndex(([x, z]) => Math.hypot(x - j.x, z - j.z) < CERCA);
-      if (!j.gafe || k < 0) return false;
+      if (k < 0 || !(j.gafe || (j.oficio === 'metro' && ahora >= j.oficioListo))) return false;
+      if (!j.gafe) j.oficioListo = ahora + BILLETE;
       const [x, z] = this.m.metro[(k + 1) % this.m.metro.length];
       Object.assign(j, { x, z, salto: j.salto + 1, plan: null });
       return true;
     }
+    // El médico levanta a alguien del suelo, una vez por partida.
+    if (a.tipo === 'reanimar') {
+      const e = this.cuerpos.find((s) => dist(s, j) < CERCA + 1);
+      if (j.oficio !== 'medico' || j.usado || !e) return false;
+      j.usado = true;
+      this.cuerpos = this.cuerpos.filter((s) => s !== e);
+      const v = this.j[e.id];
+      Object.assign(v, { vivo: true, x: e.x, z: e.z, plan: null, salto: v.salto + 1 });
+      this.avisar(v, { t: 'reanimado', de: id });
+      this.avisar(j, { t: 'reanimaste', de: v.id });
+      return true;
+    }
+    // Hacienda no pregunta quién eres: mira cuántas misiones has declarado de verdad.
+    if (a.tipo === 'inspeccionar') {
+      const v = this.j[a.a];
+      if (j.oficio !== 'hacienda' || ahora < j.oficioListo || !v?.vivo || v === j || dist(v, j) > CERCA + 0.6) return false;
+      j.oficioListo = ahora + INSPECCION;
+      this.avisar(j, { t: 'renta', de: v.id, hechas: v.mis.filter((k) => k.ok).length, total: v.mis.length });
+      return true;
+    }
+    if (a.tipo === 'apagon') {
+      if (!j.gafe || ahora < this.apagonListo) return false;
+      this.apagon = ahora + APAGON;
+      this.apagonListo = ahora + APAGON_ESPERA;
+      return true;
+    }
     if (a.tipo === 'denunciar') {
-      const e = this.estatuas.find((s) => dist(s, j) < CERCA + 1);
+      const e = this.cuerpos.find((s) => dist(s, j) < CERCA + 1);
       if (!e) return false;
-      this.reunir({ de: id, estatua: e.id }, ahora);
+      this.reunir({ de: id, cuerpo: e.id }, ahora);
       return true;
     }
     if (a.tipo === 'urgencia') {
@@ -111,14 +150,17 @@ export class Partida {
     v.vivo = false;
     v.plan = null;
     j.listo = ahora + ENFRIAR;
-    this.estatuas.push({ id: v.id, x: v.x, z: v.z, r: v.r });
+    this.cuerpos.push({ id: v.id, x: v.x, z: v.z, r: v.r });
     for (const w of this.vivos()) if (w !== j && dist(w, v) < 7) w.visto[j.id] = (w.visto[j.id] || 0) + 1;
+    // La portera se entera de todo: oye por dónde ha sido.
+    const sitio = [...this.m.rotulos].sort((p, q) => Math.hypot(p[1] - v.x, p[2] - v.z) - Math.hypot(q[1] - v.x, q[2] - v.z))[0][0];
+    for (const w of this.vivos()) if (w.oficio === 'portera') this.avisar(w, { t: 'golpe', sitio });
     this.comprobar();
     return true;
   }
 
   reunir(motivo, ahora) {
-    Object.assign(this, { fase: 'reunion', motivo, votos: {}, hasta: ahora + REUNION, estatuas: [], votoBot: {} });
+    Object.assign(this, { fase: 'reunion', motivo, votos: {}, hasta: ahora + REUNION, cuerpos: [], votoBot: {}, apagon: 0 });
     this.sabidos = this.lista().filter((j) => !j.vivo).map((j) => j.id);
     for (const j of this.vivos()) if (j.bot) {
       this.votoBot[j.id] = ahora + 9000 + this.azar() * 22000;
@@ -219,14 +261,24 @@ export class Partida {
 
   moverBot(j, dt, ahora) {
     if (j.fuera && j.gafe) return false;
-    // ¿Hay una estatua a la vista?
+    // ¿Hay alguien en el suelo a la vista?
     if (j.vivo && !j.gafe) {
-      const e = this.estatuas.find((s) => dist(s, j) < CERCA + 1);
+      const e = this.cuerpos.find((s) => dist(s, j) < CERCA + 1);
       if (e) {
         j.ve ??= ahora + 700 + this.azar() * 2500;
-        if (ahora > j.ve) { j.ve = null; return this.accion(j.id, { tipo: 'denunciar' }, ahora); }
+        if (ahora > j.ve) {
+          j.ve = null;
+          if (j.oficio === 'medico' && !j.usado && this.azar() < 0.6) return this.accion(j.id, { tipo: 'reanimar' }, ahora);
+          return this.accion(j.id, { tipo: 'denunciar' }, ahora);
+        }
       } else j.ve = null;
     }
+    if (j.vivo && j.oficio === 'hacienda' && ahora >= j.oficioListo) {
+      const v = this.vivos().find((o) => o !== j && dist(o, j) < CERCA);
+      // A mitad de partida, no haber hecho ninguna misión huele raro.
+      if (v && this.accion(j.id, { tipo: 'inspeccionar', a: v.id }, ahora) && this.progreso() > 0.4 && !j.aviso.hechas) j.visto[v.id] = 1;
+    }
+    if (j.vivo && j.gafe && ahora >= this.apagonListo && ahora >= j.listo && this.azar() < 0.004) return this.accion(j.id, { tipo: 'apagon' }, ahora);
     if (j.vivo && j.gafe && ahora >= j.listo) {
       const presas = this.vivos().filter((o) => !o.gafe && dist(o, j) < 10).sort((a, b) => dist(a, j) - dist(b, j));
       const p = presas[0];
@@ -274,20 +326,23 @@ export class Partida {
       vivo: !!j?.vivo, misiones: j ? j.mis : [], progreso: this.progreso(),
       enfriar: j ? Math.max(0, j.listo - ahora) : 0, urgencia: !!j?.urgencia,
       caidos: fin ? this.lista().filter((o) => !o.vivo).map((o) => o.id) : this.sabidos,
-      votado: this.fase === 'reunion' ? Object.keys(this.votos) : [], mio: this.votos[id],
+      votado: this.fase === 'reunion' ? Object.keys(this.votos) : [], mio: this.votos[id] ?? null, haVotado: id in this.votos,
+      oficio: j?.oficio ?? null, usado: !!j?.usado, oficioEspera: j ? Math.max(0, j.oficioListo - ahora) : 0, aviso: j?.aviso ?? null,
+      apagon: Math.max(0, this.apagon - ahora), apagonEspera: j?.gafe ? Math.max(0, this.apagonListo - ahora) : 0,
       resultado: this.resultado,
     };
   }
 
   // Posiciones que puede ver cada uno: [id, x, z, giro, espectro]
-  mundo(id) {
+  mundo(id, ahora = Date.now()) {
     const j = this.j[id];
     const todo = !j || !j.vivo;
-    const ve = (o) => (todo || dist(o, j) < VISTA);
+    const lejos = ahora < this.apagon && !j?.gafe ? VISTA_A_OSCURAS : VISTA;
+    const ve = (o) => (todo || dist(o, j) < lejos);
     return {
-      s: j?.salto ?? 0, x: j && red(j.x), z: j && red(j.z),
+      s: j?.salto ?? 0, x: j ? red(j.x) : null, z: j ? red(j.z) : null,
       j: this.lista().filter((o) => o !== j && (o.vivo || todo) && ve(o)).map((o) => [o.id, red(o.x), red(o.z), red(o.r), o.vivo ? 0 : 1]),
-      e: this.estatuas.filter(ve).map((s) => [s.id, red(s.x), red(s.z), red(s.r)]),
+      e: this.cuerpos.filter(ve).map((s) => [s.id, red(s.x), red(s.z), red(s.r)]),
     };
   }
 }

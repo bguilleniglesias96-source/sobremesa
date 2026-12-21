@@ -1,10 +1,7 @@
 // El barrio en 3D: maqueta de colores planos, cámara inclinada y personajes cabezones.
 import * as T from '../vendor/three.min.js';
 import { MAPAS } from './mapas.js';
-
-export const ROPA = ['#d8344f', '#2f6fd6', '#2f9e5b', '#f0b429', '#8b4fc4', '#ef7f2e', '#2bb3b8', '#e66aa6', '#7a5a44', '#59657a'];
-const PIEL = ['#f3c9a5', '#e8b48c', '#c98f66', '#f7d7bd', '#a9714b'];
-const PELO = ['#3a2a20', '#1f1b1c', '#7b4a26', '#b9b4ac', '#d9a441', '#5b3420'];
+import { PANTALON, PELO, PIEL, ROPA } from './personaje.js';
 
 const mat = (() => {
   const c = new Map();
@@ -23,6 +20,39 @@ const caja = (w, h, d, ...r) => malla(new T.BoxGeometry(w, h, d), ...r);
 const bola = (r, ...q) => malla(new T.SphereGeometry(r, 14, 10), ...q);
 const tubo = (a, b, h, ...q) => malla(new T.CylinderGeometry(a, b, h, 12), ...q);
 const cono = (r, h, ...q) => malla(new T.ConeGeometry(r, h, 10), ...q);
+// Funde muchas piezas en pocas mallas: el móvil dibuja 100 cosas en vez de 1.500.
+const LISO = new T.MeshLambertMaterial({ vertexColors: true });
+function fundir(grupo) {
+  grupo.updateMatrixWorld(true);
+  const cubos = new Map();
+  const sueltos = [];
+  grupo.traverse((o) => {
+    if (o.isSprite) { sueltos.push(o); return; }
+    if (!o.isMesh) return;
+    const m = o.material;
+    const liso = m.isMeshLambertMaterial && !m.map && !m.transparent && !m.emissive.getHex();
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+    const yaPintado = m === LISO;
+    if (liso && !yaPintado) {
+      const n = g.attributes.position.count;
+      const c = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) m.color.toArray(c, k * 3);
+      g.setAttribute('color', new T.BufferAttribute(c, 3));
+    }
+    const mm = liso ? LISO : m;
+    if (!cubos.has(mm)) cubos.set(mm, []);
+    cubos.get(mm).push(g);
+  });
+  const sale = new T.Group();
+  for (const [m, l] of cubos) {
+    const x = new T.Mesh(T.mergeGeometries(l), m);
+    x.castShadow = !m.transparent;
+    x.receiveShadow = true;
+    sale.add(x);
+  }
+  for (const o of sueltos) { o.position.applyMatrix4(o.parent.matrixWorld); sale.add(o); }
+  return sale;
+}
 const juntar = (...l) => { const g = new T.Group(); g.add(...l); return g; };
 
 function lienzo(w, h, pinta) {
@@ -53,6 +83,12 @@ export function plano(clave, escala) {
   g.lineWidth = 0.05;
   for (let x = x0; x <= x1; x += 1) { g.beginPath(); g.moveTo(x, z0); g.lineTo(x, z1); g.stroke(); }
   for (let z = z0; z <= z1; z += 1) { g.beginPath(); g.moveTo(x0, z); g.lineTo(x1, z); g.stroke(); }
+  // baldosas con algo de variación, para que no parezca papel cuadriculado
+  for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) {
+    const a = Math.abs(Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1;
+    g.fillStyle = a > 0.5 ? `rgba(255,255,255,${(a - 0.5) * 0.22})` : `rgba(90,60,30,${(0.5 - a) * 0.13})`;
+    g.fillRect(x, z, 1, 1);
+  }
   const calzada = (x, z, w, h) => { g.fillStyle = '#6b6f78'; g.fillRect(x, z, w, h); };
   const rayas = (x, z, w, h, n, vertical) => {
     g.fillStyle = '#f4f1e8';
@@ -88,7 +124,15 @@ export function plano(clave, escala) {
     g.fillRect(3, 11, 25, 21);
     rayas(-1.5, -9.6, 6.5, 1.6, 6, true);
   }
-  g.fillStyle = 'rgba(50,30,20,.55)';
+  // acera clara y sombra de contacto alrededor de los edificios
+  for (const [a, b, c2, d] of m.edificios) {
+    g.fillStyle = 'rgba(255,246,226,.38)';
+    g.fillRect(a - 0.95, b - 0.95, c2 - a + 1.9, d - b + 1.9);
+  }
+  for (const [a, b, c2, d] of m.edificios) for (let k = 5; k > 0; k--) {
+    g.fillStyle = 'rgba(50,30,20,.055)';
+    g.fillRect(a - k * 0.13, b - k * 0.13, c2 - a + k * 0.26, d - b + k * 0.26);
+  }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const [t, x, z, v] of m.calles) {
@@ -173,49 +217,111 @@ function bajos(semilla) {
   }
   return fachadas.get(k);
 }
-function carasDe(textura, w, d, alto, ancho = 3, altoPiso = 3) {
-  const uno = (largo) => {
-    const t = textura.clone();
-    t.repeat.set(Math.max(1, Math.round(largo / ancho)), Math.max(1, Math.round(alto / altoPiso)));
-    t.needsUpdate = true;
-    return new T.MeshLambertMaterial({ map: t });
-  };
-  const x = uno(d);
-  const z = uno(w);
-  return [x, x, mat('#b9ab95'), mat('#b9ab95'), z, z];
+const materiales = new Map();
+function cuerpoCasa(textura, w, h, d, ancho = 3, piso = 3) {
+  if (!materiales.has(textura)) materiales.set(textura, new T.MeshLambertMaterial({ map: textura }));
+  const g = new T.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv;
+  const ry = Math.max(1, Math.round(h / piso));
+  // caras: +x, -x, techo, suelo, +z, -z (4 vértices cada una)
+  [d, d, 0, 0, w, w].forEach((largo, c) => {
+    const rx = largo ? Math.max(1, Math.round(largo / ancho)) : 0;
+    for (let k = c * 4; k < c * 4 + 4; k++) uv.setXY(k, rx ? uv.getX(k) * rx : 0.02, rx ? uv.getY(k) * ry : 0.5);
+  });
+  return new T.Mesh(g, materiales.get(textura));
+}
+let teja;
+function tejas() {
+  teja ??= lienzo(64, 64, (g) => {
+    g.fillStyle = '#b5593f';
+    g.fillRect(0, 0, 64, 64);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) {
+      g.fillStyle = ['#c1674a', '#a94f38', '#b96046'][(i * 2 + j) % 3];
+      g.beginPath(); g.arc(i * 16 + (j % 2) * 8, j * 16, 8, 0, Math.PI); g.fill();
+    }
+  });
+  teja.wrapS = teja.wrapT = T.RepeatWrapping;
+  return teja;
+}
+// Tejado a cuatro aguas
+function cubierta(w, d, y) {
+  const alto = Math.min(1.7, Math.min(w, d) * 0.2);
+  const g = new T.CylinderGeometry(0.62, 1, 1, 4, 1).toNonIndexed();
+  g.rotateY(Math.PI / 4);
+  g.scale((w / 2) * Math.SQRT2, alto, (d / 2) * Math.SQRT2);
+  const p = g.attributes.position;
+  for (let k = 0; k < p.count; k++) g.attributes.uv.setXY(k, (p.getX(k) + p.getZ(k) * 0.3) / 1.6, (p.getZ(k) + p.getY(k)) / 1.6);
+  g.computeVertexNormals();
+  if (!materiales.has('teja')) materiales.set('teja', new T.MeshLambertMaterial({ map: tejas(), side: T.DoubleSide }));
+  const m = new T.Mesh(g, materiales.get('teja'));
+  m.position.y = y + alto / 2;
+  return m;
 }
 
-function edificio([x0, z0, x1, z1, h, color, tipo], n) {
+function edificio([x0, z0, x1, z1, h, color, tipo], n, sencillo) {
   const w = x1 - x0;
   const d = z1 - z0;
   const g = new T.Group();
-  g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const base = tipo === 'muro' || tipo === 'torre' ? 0 : 2;
+  const normal = !tipo || tipo === 'correos' || tipo === 'ministerio' || tipo === 'reina' || tipo === 'museo';
   if (base) {
-    const b = new T.Mesh(new T.BoxGeometry(w, base, d), carasDe(tipo === 'grande' ? fachada('#dfe8df', '') : bajos(n % 5), w, d, base, 4, 2));
+    const b = cuerpoCasa(tipo === 'grande' ? fachada('#dfe8df', '') : bajos(n % 5), w, base, d, 4, 2);
     b.position.y = base / 2;
     g.add(b);
   }
-  const c = new T.Mesh(new T.BoxGeometry(w - (base ? 0.16 : 0), h - base, d - (base ? 0.16 : 0)), carasDe(fachada(color, tipo ?? ''), w, d, h - base));
+  const c = cuerpoCasa(fachada(color, tipo ?? ''), w - (base ? 0.16 : 0), h - base, d - (base ? 0.16 : 0));
   c.position.y = base + (h - base) / 2;
   g.add(c);
-  if (tipo !== 'muro') g.add(caja(w + 0.4, 0.3, d + 0.4, tono(color, 1.06), 0, h, 0));
-  if (tipo !== 'torre' && tipo !== 'grande' && tipo !== 'muro') {
-    g.add(caja(w - 0.8, 0.9, d - 0.8, '#7b4c3f', 0, h + 0.55, 0));
-    for (let i = -1; i <= 1; i += 2) g.add(caja(0.7, 1.1, 0.7, '#a5624c', (i * w) / 3.4, h + 1.4, 0));
-  } else if (tipo !== 'muro') g.add(caja(w - 1, 0.35, d - 1, '#8e949c', 0, h + 0.25, 0));
-  if (tipo === 'correos') {
-    g.add(caja(3, 2.4, 2.4, '#ecd9b8', 0, h + 1.8, -d / 2 + 1.6), caja(2, 1.6, 1.8, '#ecd9b8', 0, h + 3.7, -d / 2 + 1.6), cono(1.3, 1.6, '#6d7480', 0, h + 5.3, -d / 2 + 1.6));
-    // el reloj mira a la plaza, pero también se pone detrás para que se vea con esta cámara
-    for (const s of [-1, 1]) {
-      const r = malla(new T.CylinderGeometry(0.75, 0.75, 0.12, 20), '#fffdf4', 0, h + 3.7, -d / 2 + 1.6 + s * 0.95);
-      r.rotation.x = Math.PI / 2;
-      g.add(r, caja(0.09, 0.5, 0.06, '#222', 0, h + 3.93, -d / 2 + 1.6 + s * 1.04), caja(0.35, 0.09, 0.06, '#222', 0.15, h + 3.7, -d / 2 + 1.6 + s * 1.04));
+  if (tipo !== 'muro') g.add(caja(w + 0.5, 0.26, d + 0.5, tono(color, 1.06), 0, h, 0), caja(w + 0.26, 0.16, d + 0.26, tono(color, 0.86), 0, h - 0.22, 0));
+  if (base) g.add(caja(w + 0.14, 0.14, d + 0.14, tono(color, 1.08), 0, base, 0));
+  if (normal) {
+    g.add(cubierta(w - 0.3, d - 0.3, h + 0.13));
+    for (let i = -1; i <= 1; i += 2) g.add(caja(0.6, 1.5, 0.6, '#a5624c', (i * w) / 3.6, h + 1.3, -d / 8), caja(0.74, 0.14, 0.74, '#7d4636', (i * w) / 3.6, h + 2.05, -d / 8));
+    if (!sencillo && w > 7) { // buhardillas
+      const cuantas = Math.floor(w / 4.5);
+      for (let i = 0; i < cuantas; i++) {
+        const x = (i - (cuantas - 1) / 2) * 4.2;
+        g.add(caja(1.1, 0.95, 1, tono(color, 1.03), x, h + 0.7, d / 2 - 1.05), caja(0.62, 0.55, 0.06, '#40566a', x, h + 0.7, d / 2 - 0.52), caja(1.35, 0.13, 1.2, '#8c4532', x, h + 1.24, d / 2 - 1.02));
+      }
+    }
+  } else if (tipo !== 'muro') {
+    g.add(caja(w - 1, 0.35, d - 1, '#8e949c', 0, h + 0.25, 0));
+    for (let i = 0; i < 3; i++) g.add(caja(1.1, 0.7, 0.9, '#d5d9dd', -w / 4 + (i * w) / 4, h + 0.7, (i % 2 ? 1 : -1) * d * 0.16));
+    if (tipo === 'torre') g.add(tubo(0.07, 0.1, 2.6, '#c0392b', w / 4, h + 1.6, 0));
+  }
+  // relieve en la cara que se ve: balcones y toldos
+  if (!sencillo && (normal || tipo === 'grande') && tipo !== 'ministerio') {
+    const vanos = Math.max(1, Math.round(w / 3));
+    const pisos = Math.max(1, Math.round((h - base) / 3));
+    const alto = (h - base) / pisos;
+    for (let i = 0; i < vanos; i++) for (let p = 0; p < pisos; p++) {
+      const x = -w / 2 + ((i + 0.5) * w) / vanos;
+      const y = base + p * alto + alto * 0.13;
+      g.add(caja(1.95, 0.1, 0.5, tono(color, 0.92), x, y, d / 2 + 0.16), caja(1.95, 0.05, 0.05, '#2b2b30', x, y + 0.62, d / 2 + 0.38));
+      for (let b = -3; b <= 3; b++) g.add(caja(0.035, 0.58, 0.035, '#2b2b30', x + b * 0.31, y + 0.33, d / 2 + 0.38));
+      if ((i * 3 + p + n) % 3 === 0) g.add(caja(0.9, 0.2, 0.22, '#a5583d', x, y + 0.2, d / 2 + 0.5), ...[-0.3, 0, 0.3].map((q, k) => bola(0.13, ['#ef5f7e', '#fff', '#ffd75a'][(k + i) % 3], x + q, y + 0.38, d / 2 + 0.52)));
+    }
+    const tiendas = Math.max(1, Math.round(w / 4));
+    for (let i = 0; i < tiendas; i++) {
+      const x = -w / 2 + ((i + 0.33) * w) / tiendas;
+      const lona = tipo === 'grande' ? '#2f7a4a' : TOLDOS[(n + (i % 2)) % 5];
+      for (let k = 0; k < 6; k++) { const t = caja(0.42, 0.05, 1, k % 2 ? '#fff6e4' : lona, x - 1.05 + k * 0.42, 1.62, d / 2 + 0.42); t.rotation.x = 0.42; g.add(t); }
     }
   }
-  if (tipo === 'ministerio' && w > 12) for (let i = -3; i <= 3; i++) g.add(tubo(0.3, 0.34, 3.6, '#fbf3e2', i * 1.9, 1.8, d / 2 + 0.35));
+  if (tipo === 'correos') {
+    g.add(caja(3, 2.4, 2.4, '#ecd9b8', 0, h + 1.8, -d / 2 + 1.6), caja(3.3, 0.2, 2.7, '#fbf3e2', 0, h + 3, -d / 2 + 1.6), caja(2, 1.6, 1.8, '#ecd9b8', 0, h + 3.7, -d / 2 + 1.6), cono(1.3, 1.6, '#6d7480', 0, h + 5.3, -d / 2 + 1.6), bola(0.2, '#e6b445', 0, h + 6.2, -d / 2 + 1.6));
+    // el reloj mira a la plaza, pero también se pone detrás para que se vea con esta cámara
+    for (const q of [-1, 1]) {
+      const e = malla(new T.CylinderGeometry(0.75, 0.75, 0.12, 20), '#fffdf4', 0, h + 3.7, -d / 2 + 1.6 + q * 0.95);
+      e.rotation.x = Math.PI / 2;
+      g.add(e, caja(0.09, 0.5, 0.06, '#222', 0, h + 3.93, -d / 2 + 1.6 + q * 1.04), caja(0.35, 0.09, 0.06, '#222', 0.15, h + 3.7, -d / 2 + 1.6 + q * 1.04));
+    }
+  }
+  if (tipo === 'ministerio' && w > 12) for (let i = -3; i <= 3; i++) g.add(tubo(0.3, 0.34, 3.6, '#fbf3e2', i * 1.9, 1.8, d / 2 + 0.35), caja(0.8, 0.2, 0.8, '#fbf3e2', i * 1.9, 3.7, d / 2 + 0.35));
   if (tipo === 'reina') for (const i of [-1, 1]) g.add(caja(1.6, h + 1, 1.2, '#a9d3e0', i * 4, (h + 1) / 2, d / 2 + 0.4, { transparent: true, opacity: 0.75 }));
-  return g;
+  const f = fundir(g);
+  f.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  return f;
 }
 
 // --- Objetos ---
@@ -266,7 +372,7 @@ const OBJETOS = {
   farola: () => juntar(tubo(0.07, 0.12, 3, '#2d3a35', 0, 1.5, 0), bola(0.26, '#fff1b8', 0, 3.15, 0, { emissive: '#8a7430' }), cono(0.26, 0.25, '#2d3a35', 0, 3.45, 0)),
   banco: () => juntar(caja(1.8, 0.14, 0.6, '#9c6a40', 0, 0.5, 0), caja(1.8, 0.5, 0.1, '#9c6a40', 0, 0.85, -0.28), caja(0.12, 0.5, 0.5, '#33363c', -0.7, 0.25, 0), caja(0.12, 0.5, 0.5, '#33363c', 0.7, 0.25, 0)),
   quiosco: () => juntar(caja(1.8, 2, 1.6, '#2f6b57', 0, 1, 0), caja(1.5, 0.9, 0.1, '#f7e8c4', 0, 1.2, 0.82), cono(1.5, 0.8, '#244f41', 0, 2.4, 0)),
-  arbol(n) { return juntar(tubo(0.16, 0.24, 1.6, '#7a573a', 0, 0.8, 0), bola(0.95, hojas[n % 3], 0, 2.3, 0), bola(0.7, hojas[(n + 1) % 3], 0.5, 1.95, 0.35), bola(0.65, hojas[(n + 2) % 3], -0.5, 2, -0.1)); },
+  arbol(n) { return juntar(tubo(0.62, 0.62, 0.05, '#7a5f45', 0, 0.04, 0), bola(0.6, hojas[(n + 1) % 3], 0.05, 2.95, 0.1), tubo(0.16, 0.24, 1.6, '#7a573a', 0, 0.8, 0), bola(0.95, hojas[n % 3], 0, 2.3, 0), bola(0.7, hojas[(n + 1) % 3], 0.5, 1.95, 0.35), bola(0.65, hojas[(n + 2) % 3], -0.5, 2, -0.1)); },
   taxi() {
     const r = [[-0.75, 1], [0.75, 1], [-0.75, -1], [0.75, -1]].map(([x, z]) => { const m = tubo(0.32, 0.32, 0.2, '#22252b', x, 0.32, z); m.rotation.z = Math.PI / 2; return m; });
     return juntar(caja(1.6, 0.6, 3.3, '#fbfbf8', 0, 0.65, 0), caja(1.4, 0.55, 1.7, '#30404d', 0, 1.2, -0.1), caja(1.35, 0.08, 1.6, '#fbfbf8', 0, 1.5, -0.1), caja(1.64, 0.28, 0.55, '#d3372f', 0, 0.7, 0.55), caja(0.5, 0.2, 0.25, '#4fbf6b', 0, 1.64, 0, { emissive: '#1d6a34' }), ...r);
@@ -298,8 +404,16 @@ const OBJETOS = {
     for (let i = 0; i < 18; i++) g.add(bola(0.17, ['#ef5f7e', '#ffd75a', '#fff', '#b56ae0'][i % 4], -1.5 + (i % 6) * 0.6, 0.6, -0.6 + Math.floor(i / 6) * 0.6));
     return g;
   },
+  terraza(n) {
+    const lona = TOLDOS[n % 5];
+    const gajos = Array.from({ length: 8 }, (_, k) => malla(new T.ConeGeometry(1.35, 0.55, 3, 1, true, (k * Math.PI) / 4, Math.PI / 4), k % 2 ? '#fff6e4' : lona, 0, 2.35, 0, { side: T.DoubleSide }));
+    const sillas = [0, 1, 2, 3].map((k) => { const q = juntar(caja(0.4, 0.07, 0.4, '#d9a45a', 0, 0.42, 0), caja(0.4, 0.45, 0.06, '#d9a45a', 0, 0.68, 0.2), caja(0.3, 0.4, 0.3, '#5a5f68', 0, 0.2, 0)); q.position.set(Math.sin(k * 1.571) * 0.85, 0, Math.cos(k * 1.571) * 0.85); q.rotation.y = k * 1.571; return q; });
+    return juntar(tubo(0.05, 0.05, 2.3, '#e9e2d2', 0, 1.15, 0), ...gajos, tubo(0.5, 0.5, 0.07, '#f4f1ea', 0, 0.75, 0), tubo(0.07, 0.07, 0.18, '#e6b445', 0.2, 0.87, 0.1), tubo(0.08, 0.06, 0.1, '#fff', -0.2, 0.83, -0.1), ...sillas);
+  },
+  maceta: () => juntar(tubo(0.45, 0.34, 0.55, '#a5583d', 0, 0.28, 0), bola(0.45, '#4f9a4b', 0, 0.85, 0), bola(0.12, '#ef5f7e', 0.25, 1.05, 0.25), bola(0.12, '#ffd75a', -0.2, 1.1, 0.25), bola(0.12, '#fff', 0.05, 0.95, 0.42)),
+  buzon: () => juntar(tubo(0.32, 0.32, 1.2, '#f0b429', 0, 0.6, 0), malla(new T.SphereGeometry(0.32, 12, 8, 0, 7, 0, 1.571), '#f0b429', 0, 1.2, 0), caja(0.36, 0.06, 0.05, '#23242c', 0, 0.98, 0.31)),
   tren() {
-    const g = juntar(caja(16, 1.5, 1.7, '#f7f7f4', 0, 1.1, 0), caja(16.02, 0.5, 1.72, '#33404d', 0, 1.35, 0), caja(16.04, 0.16, 1.74, '#8b4fc4', 0, 0.75, 0), caja(16, 0.3, 1.4, '#3a3d44', 0, 0.2, 0));
+    const g = juntar(caja(16, 1.5, 1.7, '#f7f7f4', 0, 1.1, 0), ...Array.from({ length: 9 }, (_, i) => caja(1.2, 0.5, 1.74, '#33404d', -6.4 + i * 1.6, 1.35, 0)), caja(15.4, 0.2, 1.3, '#dfe3e6', 0, 1.95, 0), caja(16.04, 0.16, 1.74, '#8b4fc4', 0, 0.75, 0), caja(16, 0.3, 1.4, '#3a3d44', 0, 0.2, 0));
     return g;
   },
 };
@@ -323,58 +437,111 @@ function cartel(texto, { fondo = '#fff6e4', tinta = '#2b1d12', alto = 0.85 } = {
 }
 
 // --- Personajes cabezones ---
-export function muneco(n, { estatua = false } = {}) {
-  const c = (color) => (estatua ? '#b9b2a2' : color);
-  const ropa = c(ROPA[n % ROPA.length]);
-  const piel = c(PIEL[(n * 3 + 1) % PIEL.length]);
-  const pelo = c(PELO[(n * 5 + 2) % PELO.length]);
+export function muneco(a) {
+  const ropa = ROPA[a.ropa];
+  const piel = PIEL[a.piel];
+  const pelo = PELO[a.pelo];
+  const pantalon = PANTALON[a.pantalon];
+  const mujer = a.cuerpo === 1;
   const g = new T.Group();
   const cuerpo = new T.Group();
-  const tronco = tubo(0.24, 0.36, 0.62, ropa, 0, 0.66, 0);
   const cab = new T.Group();
   cab.position.y = 1.32;
-  const cara = bola(0.46, piel, 0, 0, 0);
+  const cara = bola(0.46, piel);
   cara.scale.set(1.02, 0.94, 0.96);
-  const casco = malla(new T.SphereGeometry(0.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), pelo, 0, 0.03, -0.04);
-  casco.rotation.x = -0.32;
-  cab.add(cara, casco, bola(0.07, piel, 0, -0.06, 0.45));
+  cab.add(cara, bola(0.07, tono(piel, 0.95), 0, -0.06, 0.45), bola(0.1, piel, 0.45, -0.03, 0), bola(0.1, piel, -0.45, -0.03, 0));
   for (const s of [-1, 1]) {
-    const ojo = bola(0.075, c('#1d1a22'), s * 0.17, 0.02, 0.4);
+    const ojo = bola(0.075, '#1d1a22', s * 0.17, 0.02, 0.4);
     ojo.scale.set(0.8, 1.35, 0.5);
-    cab.add(ojo);
-    if (!estatua) cab.add(bola(0.024, '#ffffff', s * 0.17 + 0.02, 0.07, 0.445));
+    const mofl = bola(0.07, '#f08c86', s * 0.3, -0.13, 0.35, { transparent: true, opacity: 0.55 });
+    mofl.scale.set(1.1, 0.6, 0.4);
+    cab.add(ojo, bola(0.024, '#ffffff', s * 0.17 + 0.02, 0.07, 0.445), mofl);
+    if (mujer) { const p = caja(0.09, 0.028, 0.03, '#1d1a22', s * 0.255, 0.1, 0.4); p.rotation.z = s * 0.55; cab.add(p); }
+    else cab.add(caja(0.14, 0.035, 0.03, tono(pelo, 0.8), s * 0.18, 0.17, 0.42));
   }
-  const estilo = n % 5;
-  if (estilo === 1) for (const s of [-1, 1]) { const m = bola(0.23, pelo, s * 0.4, -0.12, -0.1); m.scale.y = 1.7; cab.add(m); }
-  if (estilo === 2) cab.add(bola(0.22, pelo, 0, 0.5, -0.1));
-  if (estilo === 3) cab.add(tubo(0.5, 0.52, 0.14, ropa, 0, 0.24, 0), tubo(0.34, 0.46, 0.26, ropa, 0, 0.4, 0));
-  if (estilo === 4) { const f = bola(0.24, pelo, 0.12, 0.32, 0.26); f.scale.set(1.4, 0.7, 0.8); cab.add(f); }
-  const miembro = (x, y, color, l, r) => {
+  const boca = malla(new T.TorusGeometry(0.075, 0.016, 5, 10, Math.PI), mujer ? '#b8323f' : '#7a3b30', 0, -0.17, 0.42);
+  boca.rotation.z = Math.PI;
+  cab.add(boca);
+
+  const casco = (r = 0.5, hasta = 0.52, giro = -0.32) => { const c = malla(new T.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * hasta), pelo, 0, 0.03, -0.04); c.rotation.x = giro; return c; };
+  const lados = (r, y, alto, z = -0.08) => [-1, 1].map((s) => { const m = bola(r, pelo, s * 0.4, y, z); m.scale.y = alto; return m; });
+  const estira = (m, x, y, z) => { m.scale.set(x, y, z); return m; };
+  const PELOS = [
+    () => [casco()],
+    () => [casco(), estira(bola(0.26, pelo, 0.1, 0.38, 0.22), 1.35, 0.75, 0.85)],
+    () => [casco(0.52), ...lados(0.2, -0.14, 1.5), estira(bola(0.42, pelo, 0, -0.1, -0.2), 1.05, 0.95, 0.7)],
+    () => [casco(0.52), ...lados(0.19, -0.3, 2.3), estira(bola(0.42, pelo, 0, -0.36, -0.24), 1.05, 1.35, 0.6)],
+    () => [casco(), bola(0.23, pelo, 0, 0.52, -0.12), tubo(0.13, 0.13, 0.07, ropa, 0, 0.42, -0.1)],
+    () => [casco(), ...[-1, 1].flatMap((s) => [estira(bola(0.18, pelo, s * 0.58, -0.12, -0.1), 0.9, 1.7, 0.9), bola(0.09, ropa, s * 0.5, 0.14, -0.1)])],
+    () => [casco(0.5), ...Array.from({ length: 15 }, (_, i) => bola(0.17, pelo, Math.cos(i * 2.4) * 0.42 * (1 - i / 34), 0.12 + i * 0.03, Math.sin(i * 2.4) * 0.36 - 0.12))],
+    () => [casco(0.48), malla(new T.SphereGeometry(0.53, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), ropa, 0, 0.09, -0.02), estira(tubo(0.36, 0.36, 0.05, tono(ropa, 0.8), 0, 0.2, 0.36), 1, 1, 0.8)],
+    () => [],
+  ];
+  PELOS[a.peinado]().forEach((x) => cab.add(x));
+  if (a.extra === 1) for (const s of [-1, 1]) cab.add(malla(new T.TorusGeometry(0.125, 0.022, 6, 16), '#23242c', s * 0.17, 0.02, 0.45), caja(0.1, 0.022, 0.02, '#23242c', s * 0.02, 0.03, 0.46));
+  if (a.extra === 2) cab.add(estira(malla(new T.SphereGeometry(0.44, 14, 8, 0, Math.PI, Math.PI * 0.56, Math.PI * 0.4), tono(pelo, 0.92), 0, 0.02, 0.05), 1, 1.02, 1.05));
+  if (a.extra === 4) for (const s of [-1, 1]) cab.add(bola(0.055, '#ffd23e', s * 0.5, -0.16, 0.03));
+
+  if (mujer) cuerpo.add(tubo(0.21, 0.3, 0.4, ropa, 0, 0.8, 0), tubo(0.29, 0.46, 0.32, ropa, 0, 0.52, 0), tubo(0.3, 0.3, 0.06, '#fff6e4', 0, 0.65, 0));
+  else cuerpo.add(tubo(0.26, 0.34, 0.5, ropa, 0, 0.74, 0), tubo(0.33, 0.33, 0.16, pantalon, 0, 0.44, 0), caja(0.09, 0.3, 0.04, '#fff6e4', 0, 0.76, 0.285));
+  if (a.extra === 3) { const b = malla(new T.TorusGeometry(0.25, 0.09, 8, 16), ROPA[(a.ropa + 3) % ROPA.length], 0, 0.95, 0); b.rotation.x = Math.PI / 2; cuerpo.add(b, caja(0.15, 0.36, 0.08, ROPA[(a.ropa + 3) % ROPA.length], 0.14, 0.74, 0.32)); }
+  const miembro = (x, y, color, punta, l, r, pie) => {
     const p = new T.Group();
     p.position.set(x, y, 0);
-    p.add(tubo(r, r, l, color, 0, -l / 2, 0), bola(r * 1.25, color === ropa ? piel : c('#2c2a33'), 0, -l, color === ropa ? 0 : 0.05));
+    p.add(tubo(r, r, l, color, 0, -l / 2, 0), estira(bola(r * 1.25, punta, 0, -l, pie ? 0.05 : 0), 1, 0.9, pie ? 1.35 : 1));
     return p;
   };
-  const brazos = [miembro(-0.36, 0.92, ropa, 0.36, 0.09), miembro(0.36, 0.92, ropa, 0.36, 0.09)];
-  const piernas = [miembro(-0.15, 0.4, c('#3a4152'), 0.3, 0.11), miembro(0.15, 0.4, c('#3a4152'), 0.3, 0.11)];
+  const brazos = [miembro(-0.35, 0.94, ropa, piel, 0.36, 0.09), miembro(0.35, 0.94, ropa, piel, 0.36, 0.09)];
+  const piernas = [miembro(-0.15, 0.4, mujer ? piel : pantalon, mujer ? pantalon : '#2c2a33', 0.3, 0.105, true), miembro(0.15, 0.4, mujer ? piel : pantalon, mujer ? pantalon : '#2c2a33', 0.3, 0.105, true)];
   brazos[0].rotation.z = -0.25;
   brazos[1].rotation.z = 0.25;
-  cuerpo.add(tronco, cab, ...brazos, ...piernas);
-  if (!estatua) cuerpo.add(caja(0.09, 0.34, 0.04, '#fff6e4', 0, 0.72, 0.29));
-  g.add(cuerpo);
-  if (estatua) {
-    brazos[1].rotation.z = 2.5;
-    brazos[0].rotation.x = -1.2;
-    piernas[0].rotation.x = -0.5;
-    g.add(tubo(0.6, 0.7, 0.35, '#8d8778', 0, 0.17, 0));
-    cuerpo.position.y = 0.33;
+  // cada pieza que se mueve, en una sola malla
+  const partes = [cab, ...brazos, ...piernas].map((p) => {
+    const { x, y, z } = p.position;
+    const giro = p.rotation.z;
+    p.position.set(0, 0, 0);
+    p.rotation.z = 0;
+    const f = fundir(p);
+    f.position.set(x, y, z);
+    f.rotation.z = giro;
+    return f;
+  });
+  const tronco = fundir(cuerpo);
+  const todo = new T.Group();
+  todo.add(tronco, ...partes);
+  g.add(todo);
+  const s = new T.Mesh(new T.CircleGeometry(0.46, 18), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.2, depthWrite: false }));
+  s.rotation.x = -Math.PI / 2;
+  s.position.y = 0.045;
+  g.add(s);
+  g.userData = { cuerpo: todo, cab: partes[0], brazos: partes.slice(1, 3), piernas: partes.slice(3), paso: Math.random() * 9, saludo: 0, sombra: s };
+  return g;
+}
+
+// Alguien en el suelo. Las personas dejan un pequeño rastro de sangre de dibujo animado;
+// los bots llevan nombres de gente real, así que solo quedan fuera de combate, viendo estrellas.
+function tumbado(a, bot) {
+  const g = muneco(a);
+  const u = g.userData;
+  u.brazos[0].rotation.z = -1.5;
+  u.brazos[1].rotation.z = 1.9;
+  u.piernas[0].rotation.x = 0.25;
+  u.piernas[1].rotation.x = -0.35;
+  u.sombra.scale.set(1.2, 2, 1);
+  u.sombra.position.z = -0.7;
+  u.caida = 0;
+  if (bot) {
+    u.estrellas = juntar(...[0, 1, 2, 3].map((k) => malla(new T.OctahedronGeometry(0.13), '#ffd23e', Math.cos(k * 1.571) * 0.5, 0, Math.sin(k * 1.571) * 0.5, { emissive: '#8a6a10' })));
+    u.estrellas.position.set(0, 0.95, -1.3);
+    g.add(u.estrellas);
   } else {
-    const s = new T.Mesh(new T.CircleGeometry(0.46, 18), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.26, depthWrite: false }));
-    s.rotation.x = -Math.PI / 2;
-    s.position.y = 0.045;
-    g.add(s);
+    const rojo = new T.MeshBasicMaterial({ color: '#a3141f' });
+    const gotas = [[0, -0.75, 0.5], [0.42, -0.5, 0.24], [-0.38, -1, 0.27], [0.12, 0.35, 0.17], [-0.08, 0.8, 0.13], [0.1, 1.2, 0.1], [0, 1.6, 0.07]];
+    u.sangre = new T.Group();
+    gotas.forEach(([x, z, t], k) => { const m = new T.Mesh(new T.CircleGeometry(t, 14), rojo); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05 + k * 0.002, z); m.scale.y = 1.2; u.sangre.add(m); });
+    u.sangre.scale.setScalar(0.01);
+    g.add(u.sangre);
   }
-  g.userData = { cuerpo, cab, brazos, piernas, paso: n, saludo: 0 };
   return g;
 }
 function espectro(m) {
@@ -388,10 +555,10 @@ function espectro(m) {
 }
 
 export class Mundo3D {
-  constructor(donde, clave, indice) {
-    this.indice = indice; // jugador -> número de aspecto
+  constructor(donde, clave, aspecto, esBot) {
+    Object.assign(this, { aspecto, esBot, clave });
     this.gente = new Map();
-    this.estatuas = new Map();
+    this.cuerpos = new Map();
     this.marcas = new Map();
     this.reloj = 0;
     const m = (this.m = MAPAS[clave]);
@@ -402,10 +569,16 @@ export class Mundo3D {
     this.escena.fog = new T.Fog('#a9dcf2', 38, 72);
     this.camara = new T.PerspectiveCamera(34, 1, 1, 110);
     this.mira = new T.Vector3(m.salida[0], 0, m.salida[1]);
-    this.escena.add(new T.HemisphereLight('#fffaf0', '#a89078', 2.1));
-    const sol = new T.DirectionalLight('#fff1d0', 1.9);
-    sol.position.set(-8, 16, 10);
-    this.escena.add(sol);
+    this.escena.add(new T.HemisphereLight('#fff8ea', '#9a86a0', 1.75));
+    const sol = (this.sol = new T.DirectionalLight('#ffe9c0', 2.5));
+    sol.castShadow = true;
+    sol.shadow.mapSize.set(1536, 1536);
+    Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 70 });
+    sol.shadow.bias = -0.0008;
+    sol.shadow.normalBias = 0.04;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = T.PCFShadowMap;
+    this.escena.add(sol, sol.target);
 
     const [x0, z0, x1, z1] = m.limites;
     const tx = new T.CanvasTexture(plano(clave, 20));
@@ -414,22 +587,28 @@ export class Mundo3D {
     const suelo = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), new T.MeshLambertMaterial({ map: tx }));
     suelo.rotation.x = -Math.PI / 2;
     suelo.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    suelo.receiveShadow = true;
     this.escena.add(suelo);
     const fuera = caja(240, 0.2, 240, m.acera, 0, -0.16, 0);
     this.escena.add(fuera);
     // casas de relleno para que el barrio no acabe en el vacío
     const T2 = ['#e2c39b', '#d9a98b', '#ead9bb', '#cfa98d'];
-    for (let x = x0 - 3, k = 0; x < x1 + 8; x += 9, k++) this.escena.add(edificio([x, z0 - 9, x + 8.4, z0 - 1.5, 7 + (k % 3), T2[k % 4]], k));
-    for (let z = z0, k = 0; z < z1; z += 9, k++) for (const x of [x0 - 9, x1 + 1.5]) this.escena.add(edificio([x, z, x + 7.5, z + 8.4, 7 + (k % 2), T2[(k + 1) % 4]], k));
+    const relleno = new T.Group();
+    for (let x = x0 - 3, k = 0; x < x1 + 8; x += 9, k++) relleno.add(edificio([x, z0 - 9, x + 8.4, z0 - 1.5, 7 + (k % 3), T2[k % 4]], k));
+    for (let z = z0, k = 0; z < z1; z += 9, k++) for (const x of [x0 - 9, x1 + 1.5]) relleno.add(edificio([x, z, x + 7.5, z + 8.4, 7 + (k % 2), T2[(k + 1) % 4]], k, true));
+    this.escena.add(fundir(relleno));
 
     this.casas = m.edificios.map((e, i) => { const g = edificio(e, i); this.escena.add(g); return { g, e, k: 1 }; });
+    const cosas = new T.Group();
     m.objetos.forEach(([t, x, z, giro], i) => {
       const o = OBJETOS[t](i);
       o.position.x += x;
       o.position.z += z;
       if (giro) o.rotation.y = Math.PI / 2;
-      this.escena.add(o);
+      cosas.add(o);
     });
+    this.escena.add(fundir(cosas));
+    this.vida(m);
     for (const [x, z] of m.metro) {
       const o = juntar(caja(1.7, 0.06, 1.7, '#2a2d33', 0, 0.04, 0), caja(0.1, 0.8, 1.7, '#c0392b', -0.85, 0.4, 0), caja(0.1, 0.8, 1.7, '#c0392b', 0.85, 0.4, 0), tubo(0.06, 0.06, 2.4, '#444', 0.85, 1.2, -0.8));
       const l = cartel('METRO', { fondo: '#2f6fd6', tinta: '#ffffff', alto: 0.6 });
@@ -447,11 +626,116 @@ export class Mundo3D {
     this.medir();
   }
 
+  // Lo que se mueve solo: palomas, tráfico, agua, nubes y luces de Navidad.
+  vida(m) {
+    this.palomas = [];
+    const [sx, sz] = m.salida;
+    const fuentes = m.objetos.filter(([t]) => t === 'fuente');
+    const corros = [[sx + 5, sz - 1], [sx - 6, sz + 1], ...fuentes.map(([, x, z]) => [x + 3.4, z + 0.5])];
+    corros.forEach(([x, z], c) => {
+      for (let k = 0; k < 6; k++) {
+        const gris = ['#9aa0ab', '#83899a', '#c9c6c0'][k % 3];
+        const p = fundir(juntar(...(() => { const b = bola(0.14, gris, 0, 0.17, 0); b.scale.z = 1.5; return [b]; })(), bola(0.085, '#5d6a80', 0, 0.32, 0.17), cono(0.03, 0.08, '#e8a13c', 0, 0.31, 0.27), caja(0.12, 0.03, 0.2, gris, 0, 0.18, -0.24)));
+        const q = { m: p, x: x + Math.cos(k * 1.9) * (0.5 + k * 0.22), z: z + Math.sin(k * 1.9) * (0.5 + k * 0.18), t: k * 1.3 + c, vuela: 0 };
+        p.position.set(q.x, 0, q.z);
+        p.rotation.y = k * 2.1;
+        this.escena.add(p);
+        this.palomas.push(q);
+      }
+    });
+    // coches: [x o z fijo, sentido, eje]
+    const [x0, z0, x1, z1] = m.limites;
+    const RUTAS = { sol: [], ministerios: [[8.6, 1, 'z', z0, z1], [13.2, -1, 'z', z0, z1]], atocha: [[3.2, 1, 'x', 9, x1]] }[this.clave];
+    this.coches = RUTAS.flatMap(([f, s, eje, a, b], r) => ['#d8344f', '#2f6fd6', '#f4f1ea', '#f0b429'].slice(0, eje === 'z' ? 4 : 2).map((c, k) => {
+      const ruedas = [[-0.72, 0.95], [0.72, 0.95], [-0.72, -0.95], [0.72, -0.95]].map(([x, z]) => { const w = tubo(0.3, 0.3, 0.18, '#22252b', x, 0.3, z); w.rotation.z = Math.PI / 2; return w; });
+      const o = fundir(juntar(caja(1.5, 0.55, 3, c, 0, 0.62, 0), caja(1.3, 0.5, 1.6, '#30404d', 0, 1.12, -0.1), caja(1.25, 0.07, 1.5, c, 0, 1.4, -0.1), caja(0.3, 0.14, 0.05, '#fff1b8', -0.5, 0.65, 1.5), caja(0.3, 0.14, 0.05, '#fff1b8', 0.5, 0.65, 1.5), ...ruedas));
+      o.rotation.y = eje === 'z' ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2;
+      this.escena.add(o);
+      return { o, f, s, eje, a, b, p: a + ((b - a) * (k + r * 0.4)) / 4, v: 0 };
+    }));
+    this.gotas = fuentes.flatMap(([, x, z]) => Array.from({ length: 14 }, (_, k) => {
+      const g = bola(0.075, '#dff5ff', x, 2, z);
+      this.escena.add(g);
+      return { g, x, z, a: k * 0.45, t: k / 14 };
+    }));
+    const nube = lienzo(64, 64, (g) => { const d = g.createRadialGradient(32, 32, 4, 32, 32, 32); d.addColorStop(0, 'rgba(40,40,80,.5)'); d.addColorStop(1, 'rgba(40,40,80,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); });
+    this.nubes = [0, 1, 2].map((k) => {
+      const n = new T.Mesh(new T.PlaneGeometry(26, 17), new T.MeshBasicMaterial({ map: nube, transparent: true, opacity: 0.42, depthWrite: false }));
+      n.rotation.x = -Math.PI / 2;
+      n.position.set(x0 + k * 28, 0.09 + k * 0.004, z0 + 12 + k * 17);
+      this.escena.add(n);
+      return n;
+    });
+    // guirnaldas de calle a calle
+    this.luces = ['#ffd75a', '#ff6b7d', '#8fd8ff'].map((c) => new T.MeshBasicMaterial({ color: c }));
+    const TIRAS = { sol: [[-14, -9, -13], [-14, -9, -25], [-1, 4, -13], [-1, 4, -20], [-1, 4, -27], [14, 19, -13], [14, 19, -22]], ministerios: [[-17, -13, -13]], atocha: [[-15, -10, -13], [-23, -18, 14], [-23, -18, 24]] }[this.clave];
+    const g = new T.Group();
+    for (const [a, b, z] of TIRAS) for (let k = 0; k <= 14; k++) {
+      const u = k / 14;
+      g.add(malla(new T.SphereGeometry(k === 7 ? 0.3 : 0.12, 8, 6), this.luces[k % 3], a + (b - a) * u, 5.4 - Math.sin(u * Math.PI) * 1.1, z));
+    }
+    const f = fundir(g);
+    f.children.forEach((x) => { x.castShadow = false; });
+    this.escena.add(f);
+  }
+  animarVida(dt) {
+    const t = this.reloj;
+    const gente = [...this.gente.values()].map((f) => f.m.position);
+    for (const p of this.palomas) {
+      const cerca = gente.some((q) => Math.abs(q.x - p.x) < 2 && Math.abs(q.z - p.z) < 2);
+      if (cerca && !p.vuela) { p.vuela = 0.001; p.dir = Math.random() * 6.28; }
+      if (p.vuela) {
+        p.vuela += dt;
+        const u = p.vuela;
+        if (u < 2.2) { p.m.position.set(p.x + Math.sin(p.dir) * u * 6, u * 5, p.z + Math.cos(p.dir) * u * 6); p.m.rotation.set(0, p.dir, Math.sin(u * 40) * 0.5); }
+        else if (u > 9 && !cerca) { p.vuela = 0; p.m.rotation.z = 0; p.m.position.set(p.x, 0, p.z); }
+        p.m.visible = u < 2.2 || !p.vuela;
+      } else p.m.rotation.x = Math.max(0, Math.sin(t * 3 + p.t * 5)) * 0.5;
+    }
+    for (const c of this.coches) {
+      // Frena si hay alguien delante, o el coche de delante.
+      const x = c.eje === 'z' ? c.f : c.p;
+      const z = c.eje === 'z' ? c.p : c.f;
+      const delante = (q, ancho, largo) => { const l = (c.eje === 'z' ? q.z - z : q.x - x) * c.s; return Math.abs(c.eje === 'z' ? q.x - x : q.z - z) < ancho && l > -1 && l < largo; };
+      const para = gente.some((q) => delante(q, 1.5, 4.8)) || this.coches.some((o) => o !== c && delante(o.o.position, 1, 4.6) && (o.p - c.p) * c.s > 0);
+      c.v += ((para ? 0 : 6) - c.v) * Math.min(1, dt * (para ? 7 : 1.5));
+      c.p += c.v * c.s * dt;
+      if (c.p > c.b + 5) c.p = c.a - 5;
+      if (c.p < c.a - 5) c.p = c.b + 5;
+      c.o.position.set(c.eje === 'z' ? c.f : c.p, 0, c.eje === 'z' ? c.p : c.f);
+    }
+    for (const g of this.gotas) {
+      g.t = (g.t + dt * 0.75) % 1;
+      const r = 0.25 + g.t * 1.35;
+      g.g.position.set(g.x + Math.cos(g.a) * r, 2.3 + g.t * 1.7 - g.t * g.t * 3.4, g.z + Math.sin(g.a) * r);
+    }
+    for (const n of this.nubes) { n.position.x += dt * 0.7; if (n.position.x > 55) n.position.x = -55; }
+    this.luces.forEach((m, k) => m.color.set(['#ffd75a', '#ff6b7d', '#8fd8ff'][(k + Math.floor(t * 1.4)) % 3]));
+    for (const o of this.cuerpos.values()) {
+      const u = o.userData;
+      u.caida = Math.min(1, u.caida + dt * 2.8);
+      const e = 1 - (1 - u.caida) ** 2;
+      u.cuerpo.rotation.x = -e * 1.5;
+      u.cuerpo.position.y = e * 0.34;
+      if (u.estrellas) { u.estrellas.rotation.y += dt * 3; u.estrellas.visible = u.caida === 1; }
+      if (u.sangre) u.sangre.scale.setScalar(Math.max(0.01, Math.min(1, (u.sangre.scale.x + dt * 0.6) * (u.caida === 1 ? 1 : 0.5))));
+    }
+  }
+  // Si el aparato va justo, se quitan sombras y luego resolución.
+  vigilar(dt) {
+    this.media = (this.media ?? 0.016) * 0.97 + dt * 0.03;
+    this.conteo = (this.conteo ?? 0) + 1;
+    if (this.conteo < 150 || this.media < 0.036 || (this.calidad ?? 2) === 0) return;
+    this.conteo = 0;
+    this.calidad = (this.calidad ?? 2) - 1;
+    if (this.calidad === 1) { this.sol.castShadow = false; this.sol.intensity = 1.9; } else this.medir();
+  }
+
   medir() {
     const p = this.r.domElement.parentElement;
     const w = p.clientWidth || innerWidth;
     const h = p.clientHeight || innerHeight;
-    this.r.setPixelRatio(Math.min(devicePixelRatio, w * h > 900000 ? 1.25 : 1.75));
+    this.r.setPixelRatio(Math.min(devicePixelRatio, (this.calidad ?? 2) === 0 ? 0.85 : w * h > 900000 ? 1.25 : 1.75));
     this.r.setSize(w, h);
     this.camara.aspect = w / h;
     this.lejos = w < h ? 31 : 26;
@@ -461,14 +745,14 @@ export class Mundo3D {
   figura(id) {
     let f = this.gente.get(id);
     if (!f) {
-      f = { m: muneco(this.indice(id)), x: 0, z: 0, r: 0, nuevo: true };
+      f = { m: muneco(this.aspecto(id)), x: 0, z: 0, r: 0, nuevo: true };
       this.escena.add(f.m);
       this.gente.set(id, f);
     }
     return f;
   }
   // lista: [id, x, z, giro, espectro]
-  poner(lista, estatuas) {
+  poner(lista, cuerpos) {
     const hay = new Set();
     for (const [id, x, z, r, esp] of lista) {
       hay.add(id);
@@ -478,16 +762,25 @@ export class Mundo3D {
       if (f.nuevo || Math.hypot(f.m.position.x - x, f.m.position.z - z) > 5) { f.m.position.set(x, 0, z); f.m.rotation.y = r; f.nuevo = false; }
     }
     for (const [id, f] of this.gente) if (!hay.has(id)) { this.escena.remove(f.m); this.gente.delete(id); }
-    const de = new Set(estatuas.map((e) => e[0]));
-    for (const [id, x, z, r] of estatuas) {
-      if (this.estatuas.has(id)) continue;
-      const o = muneco(this.indice(id), { estatua: true });
+    const de = new Set(cuerpos.map((e) => e[0]));
+    for (const [id, x, z, r] of cuerpos) {
+      if (this.cuerpos.has(id)) continue;
+      const o = tumbado(this.aspecto(id), this.esBot(id));
       o.position.set(x, 0, z);
       o.rotation.y = r;
       this.escena.add(o);
-      this.estatuas.set(id, o);
+      this.cuerpos.set(id, o);
     }
-    for (const [id, o] of this.estatuas) if (!de.has(id)) { this.escena.remove(o); this.estatuas.delete(id); }
+    for (const [id, o] of this.cuerpos) if (!de.has(id)) { this.escena.remove(o); this.cuerpos.delete(id); }
+  }
+  // Durante un apagón solo se ve lo que hay alrededor.
+  oscurecer(si) {
+    if (this.oscuro === si) return;
+    this.oscuro = si;
+    this.escena.fog.color.set(si ? '#0b1026' : '#a9dcf2');
+    this.escena.background.set(si ? '#0b1026' : '#a9dcf2');
+    this.escena.children.filter((o) => o.isHemisphereLight).forEach((o) => { o.intensity = si ? 0.35 : 1.75; });
+    this.sol.intensity = si ? 0.25 : 2.5;
   }
   saludar(id) { const f = this.gente.get(id); if (f) f.m.userData.saludo = 1.8; }
 
@@ -545,11 +838,16 @@ export class Mundo3D {
     this.camara.lookAt(this.mira.x, 0.6, this.mira.z - 1);
     // Los edificios que taparían al jugador se agachan.
     for (const c of this.casas) {
-      const [x0, z0, x1, , h] = c.e;
+      const [x0, z0, x1, , alto, , tipo] = c.e;
+      const h = tipo === 'correos' ? alto + 6 : alto; // cuenta la torre del reloj
       const tapa = z0 > foco.z - 0.5 && z0 < foco.z + 1.5 + h * 1.1 && foco.x > x0 - 4.5 && foco.x < x1 + 4.5;
-      c.k += ((tapa ? Math.min(1, 0.9 / h) : 1) - c.k) * Math.min(1, dt * 8);
+      c.k += ((tapa ? Math.min(1, 0.9 / alto) : 1) - c.k) * Math.min(1, dt * 8);
       c.g.scale.y = c.k;
     }
+    this.sol.position.set(this.mira.x - 13, 24, this.mira.z + 9);
+    this.sol.target.position.set(this.mira.x, 0, this.mira.z - 3);
+    this.animarVida(dt);
+    this.vigilar(dt);
     this.r.render(this.escena, this.camara);
   }
 
@@ -568,4 +866,52 @@ export class Mundo3D {
     this.r.forceContextLoss();
     this.r.domElement.remove();
   }
+}
+
+// Escaparate para el editor de personaje.
+export class Escaparate {
+  constructor(donde) {
+    this.r = new T.WebGLRenderer({ antialias: true, alpha: true });
+    donde.append(this.r.domElement);
+    this.escena = new T.Scene();
+    this.camara = new T.PerspectiveCamera(28, 1, 0.5, 20);
+    this.camara.position.set(0, 1.7, 5.1);
+    this.camara.lookAt(0, 0.95, 0);
+    const sol = new T.DirectionalLight('#ffe9c0', 2.4);
+    sol.position.set(-3, 5, 4);
+    this.escena.add(new T.HemisphereLight('#fff8ea', '#9a86a0', 1.9), sol, tubo(0.95, 1.05, 0.16, '#c2912f', 0, -0.09, 0), tubo(0.85, 0.85, 0.03, '#0b4f3a', 0, 0.005, 0));
+    this.reloj = 0;
+    this.giro = 0.35;
+    const c = this.r.domElement;
+    c.style.touchAction = 'none';
+    c.onpointerdown = (e) => { this.x = e.clientX; c.setPointerCapture(e.pointerId); };
+    c.onpointermove = (e) => { if (this.x === undefined) return; this.giro += (e.clientX - this.x) * 0.012; this.x = e.clientX; };
+    c.onpointerup = c.onpointercancel = () => { this.x = undefined; };
+    let antes = performance.now();
+    const cuadro = (ms) => {
+      this.raf = requestAnimationFrame(cuadro);
+      const dt = Math.min(0.05, (ms - antes) / 1000);
+      antes = ms;
+      this.reloj += dt;
+      if (!this.m) return;
+      const w = donde.clientWidth;
+      const h = donde.clientHeight;
+      if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(2, devicePixelRatio)); this.r.setSize(w, h); this.camara.aspect = w / h; this.camara.position.z = 5.1 / Math.min(1, (w / h) * 1.15); this.camara.updateProjectionMatrix(); }
+      this.m.rotation.y = this.giro;
+      const u = this.m.userData;
+      u.cuerpo.position.y = Math.abs(Math.sin(this.reloj * 2.2)) * 0.05;
+      u.cab.rotation.z = Math.sin(this.reloj * 1.5) * 0.05;
+      u.saludo = Math.max(0, u.saludo - dt);
+      u.brazos[1].rotation.z = u.saludo ? 2.5 + Math.sin(this.reloj * 14) * 0.35 : 0.25;
+      this.r.render(this.escena, this.camara);
+    };
+    this.raf = requestAnimationFrame(cuadro);
+  }
+  poner(a) {
+    if (this.m) this.escena.remove(this.m);
+    this.m = muneco(a);
+    this.m.userData.saludo = 1.1;
+    this.escena.add(this.m);
+  }
+  cerrar() { cancelAnimationFrame(this.raf); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
 }

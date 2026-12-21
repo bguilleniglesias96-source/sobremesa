@@ -25,7 +25,7 @@ export function salaGuardada(codigo) {
 const olvidarSala = () => { try { sessionStorage.removeItem(GUARDADA); } catch { /* nada */ } };
 
 // Ambos lados ofrecen lo mismo: { enviar(accion), salir() }
-export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, alHablar, alCharla, alMundo }) {
+export function serAnfitrion({ codigo, juego, token, nombre, aspecto, alVer, alEstado, alHablar, alCharla, alMundo }) {
   const enlaces = new Map(); // conexión -> { id, visto }
   let sala = null;
   let yo = null;
@@ -51,7 +51,7 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, al
   sala = datos
     ? Sala.recuperar(datos, { alCambiar: difundir, alHablar: repetir })
     : new Sala({ codigo, juego, alCambiar: difundir, alHablar: repetir });
-  yo = sala.entrar(token, nombre).id;
+  yo = sala.entrar(token, nombre, aspecto).id;
   sala.alMundo = () => {
     for (const [con, e] of enlaces) if (e.id && con.open) con.send({ t: 'mundo', m: sala.partida.mundo(e.id) });
     alMundo(sala.partida.mundo(yo));
@@ -70,7 +70,7 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, al
         e.visto = Date.now();
         if (!m || typeof m !== 'object') return;
         if (m.t === 'hola' && !e.id) {
-          const r = sala.entrar(m.token, m.nombre);
+          const r = sala.entrar(m.token, m.nombre, m.aspecto);
           if (r.error) { con.send({ t: 'fuera', motivo: r.error }); return; }
           for (const [otra, x] of enlaces) if (x.id === r.id) { enlaces.delete(otra); otra.close(); }
           e.id = r.id;
@@ -130,7 +130,7 @@ export function serAnfitrion({ codigo, juego, token, nombre, alVer, alEstado, al
   };
 }
 
-export function serInvitado({ codigo, token, nombre, alVer, alEstado, alHablar, alCharla, alMundo, alFuera }) {
+export function serInvitado({ codigo, token, nombre, aspecto, alVer, alEstado, alHablar, alCharla, alMundo, alFuera }) {
   let peer;
   let con;
   let cerrado = false;
@@ -162,7 +162,7 @@ export function serInvitado({ codigo, token, nombre, alVer, alEstado, alHablar, 
       if (!vigente()) return;
       const c = mio.connect(PREFIJO + codigo, { reliable: true });
       con = c;
-      c.on('open', () => c.send({ t: 'hola', token, nombre }));
+      c.on('open', () => c.send({ t: 'hola', token, nombre, aspecto }));
       c.on('data', (m) => {
         if (!vigente()) return;
         visto = Date.now();

@@ -4,7 +4,10 @@ import { tocar } from './sonido.js';
 
 const capa = document.getElementById('bocadillos');
 const panel = document.getElementById('chat');
+const REACCIONES = ['😂', '😡', '👏', '😱', '🤔', '🍾'];
+const SOLO_EMOJI = /^\p{Extended_Pictographic}(\uFE0F|\u200D|\p{Extended_Pictographic}|\s)*$/u;
 panel.innerHTML = `<ol class="charla" aria-label="Mensajes" tabindex="0"></ol>
+  <div class="reacciones">${REACCIONES.map((r) => `<button type="button" data-reaccion="${r}" aria-label="Enviar ${r}">${r}</button>`).join('')}</div>
   <form><label class="oculto" for="mensaje">Escribe al grupo</label>
     <input class="campo" id="mensaje" maxlength="${MAX_MENSAJE}" autocomplete="off" enterkeyhint="send" placeholder="Escribe al grupo">
     <button class="boton oro">Enviar</button>
@@ -51,6 +54,7 @@ export function mostrarBocadillo(m) {
   const texto = document.createElement('span');
   texto.textContent = m.texto;
   if (m.gesto) el.classList.add('gesto');
+  if (SOLO_EMOJI.test(m.texto) && m.texto.length < 12) el.classList.add('emoji');
   el.append(texto);
   capa.append(el);
   // Los mensajes largos se quedan más rato.
@@ -136,6 +140,7 @@ panel.querySelector('form').addEventListener('submit', (e) => {
   campo.value = '';
   campo.focus({ preventScroll: true });
 });
+panel.querySelector('.reacciones').addEventListener('click', (e) => { const r = e.target.dataset.reaccion; if (r) enviar(r); });
 panel.querySelector('[data-cerrar]').addEventListener('click', () => abrirChat(false));
 panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') abrirChat(false); });
 globalThis.visualViewport?.addEventListener('resize', colocar);

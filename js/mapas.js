@@ -29,6 +29,7 @@ export const MAPAS = {
     objetos: [
       ['oso', 13, -4], ['caballo', 1, -3], ['mariblanca', -17, -6], ['km0', -1, 8.6], ['cercanias', 8, -6], ['navidad', -8, -4],
       ['fuente', -14, 0.5], ['farola', -5, 5], ['farola', 6, 5], ['farola', 17, 5], ['farola', -18, 5.5], ['banco', -11, 6.5], ['banco', 12, 6.8],
+      ['terraza', 15.8, 7.2], ['terraza', -33, 6.5], ['terraza', -33.5, -6.6], ['maceta', 21, -6.2], ['maceta', -13, 9], ['buzon', 6.8, 8.6], ['maceta', 5, -10], ['maceta', -9.6, -8],
       ['quiosco', 18, 1.5], ['arbol', 34, -3.8], ['arbol', 27, 5], ['farola', 3.3, -13], ['farola', -13.3, -26], ['taxi', 32, -1.2, 1], ['taxi', 30, 7.8, 1],
     ],
     metro: [[-13, 3.5], [10, 2.5], [16.5, -27]],
@@ -63,7 +64,8 @@ export const MAPAS = {
       ...Array.from({ length: 7 }, (_, i) => ['arco', 1, 1.5 + i * 3]),
       ['estanque', -12, 8], ['fuente', 9, 24], ['cercanias', -3, -6.5], ['arbol', 5, -30], ['arbol', 5, -23], ['arbol', 5, -13], ['arbol', 5, 5], ['arbol', 5, 15],
       ['arbol', 16.5, -30], ['arbol', 16.5, -20], ['arbol', 16.5, -12], ['arbol', 16.5, 3], ['arbol', 16.5, 14], ['arbol', -17, 12], ['arbol', -6, 12], ['arbol', -17, 4],
-      ['farola', 4, 0], ['farola', 17, -1], ['farola', -8, -32], ['banco', -9, -22.5], ['banco', -12, 12], ['taxi', 12.5, -8], ['taxi', 8.5, 8], ['taxi', 13, 17], ['quiosco', 18.5, 10], ['esqueleto', 20, 20],
+      ['terraza', -11.5, -27.3], ['terraza', -7, -28], ['maceta', -13.5, -19.5], ['buzon', 18.5, 1], ['maceta', 19.5, -2], ['terraza', -27.5, -31],
+      ['farola', 4, 0], ['farola', 17, -1], ['farola', -8, -32], ['banco', -9, -22.5], ['banco', -12, 12], ['taxi', 25, -5.2, 1], ['taxi', -21, -7, 1], ['quiosco', 18.5, 10], ['esqueleto', 20, 20],
     ],
     metro: [[-8, -4.8], [18.5, -6], [-27, -12]],
     rotulos: [['El Corte Inglés', 1, -13], ['Torre Picasso', -15, -24], ['Castellana 81', 1, -24], ['Torre Europa', 1, -34], ['Museo de Ciencias Naturales', 22, 18], ['Arquería', 1, 11], ['Ministerio', -20, 8]],
@@ -96,7 +98,8 @@ export const MAPAS = {
     objetos: [
       ['fuente', 0, 0], ['jardin', 9.5, 20], ['jardin', 21.5, 20], ['caseta', 11, -19.8], ['caseta', 14.5, -19.8], ['caseta', 21, -19.8], ['caseta', 24.5, -19.8],
       ['flores', 12, -25], ['flores', 18, -25], ['flores', 27, -25], ['arbol', 9, -28], ['arbol', 23, -28], ['arbol', 31, -27], ['arbol', 31, -21], ['arbol', 6.5, -12], ['arbol', 6.5, -20], ['arbol', -2, -14], ['arbol', -2, -24],
-      ['farola', -7, -3], ['farola', 8, 5], ['farola', 22, 5], ['banco', -11, 5], ['banco', 12, 5.5], ['taxi', 14, 1, 1], ['taxi', 20, 3, 1], ['taxi', -24, 5.5, 1], ['quiosco', -13, -3], ['tren', 15.5, 27], ['farola', -20.5, 12],
+      ['terraza', -12.6, -6.6], ['terraza', -33, 3.6], ['maceta', 11, 8.6], ['maceta', 19, 8.6], ['buzon', 7.5, -5], ['terraza', 28, -4.4],
+      ['farola', -7, -3], ['farola', 8, 5], ['farola', 22, 5], ['banco', -11, 5], ['banco', 12, 5.5], ['taxi', 14, 1, 1], ['taxi', 26, 0.4, 1], ['taxi', -24, 5.5, 1], ['quiosco', -13, -3], ['tren', 15.5, 27], ['farola', -20.5, 12],
     ],
     metro: [[-11, 1], [6, 7], [25, -4.5]],
     rotulos: [['El Brillante', -7, -9], ['Museo Reina Sofía', -20, -8], ['Ministerio de Agricultura', 18, -7], ['Conservatorio', -17, -1.5], ['Estación de Atocha', 15, 10], ['Jardín Botánico', 23, -22]],
@@ -116,7 +119,7 @@ export const MAPAS = {
 };
 
 // Hueco que ocupa cada objeto (medio ancho, medio fondo). Los que no salen se pueden pisar.
-const BULTO = { oso: [1, .8], caballo: [1.2, 1], mariblanca: [.7, .7], cercanias: [1.8, 1], navidad: [1.5, 1.5], fuente: [2.2, 2.2], farola: [.25, .25], banco: [.9, .4], quiosco: [.9, .8], arbol: [.4, .4], taxi: [.9, 1.7], arco: [.5, .5], estanque: [4, 2.5], esqueleto: [.8, 1], jardin: [3.5, 6], caseta: [1.2, .7], flores: [1.8, 1], tren: [8, 1] };
+const BULTO = { oso: [1, .8], caballo: [1.2, 1], mariblanca: [.7, .7], cercanias: [1.8, 1], navidad: [1.5, 1.5], fuente: [2.2, 2.2], farola: [.25, .25], banco: [.9, .4], quiosco: [.9, .8], arbol: [.4, .4], taxi: [.9, 1.7], arco: [.5, .5], estanque: [4, 2.5], esqueleto: [.8, 1], jardin: [3.5, 6], caseta: [1.2, .7], flores: [1.8, 1], tren: [8, 1], terraza: [1.1, 1.1], maceta: [.45, .45], buzon: [.35, .35] };
 
 export const RADIO = 0.45;
 export function solidos(clave) {

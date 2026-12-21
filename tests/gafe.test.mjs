@@ -67,6 +67,46 @@ test('gafar respeta espera y distancia; denunciar abre votación y expulsa', () 
   assert.equal(p.ganador, 'vecinos');
 });
 
+test('un invitado puede votar aunque la red convierta «undefined» en «null», sea gafe o no', () => {
+  const p = new Partida({ mapa: 'sol', jugadores: gente(6, false), ahora: 0 });
+  p.reunir({ de: 'j0' }, 0);
+  const porRed = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === undefined ? null : v)));
+  for (const j of p.lista()) {
+    assert.equal(porRed(p.vista(j.id, 10)).haVotado, false);
+    assert.ok(p.accion(j.id, { tipo: 'voto', a: null }, 20));
+    assert.equal(porRed(p.vista(j.id, 30)).haVotado, true);
+  }
+});
+
+test('oficios: médico, Hacienda, técnico de metro y portera', () => {
+  const p = new Partida({ mapa: 'sol', jugadores: gente(7, false), ahora: 0 });
+  const de = (o) => p.lista().find((j) => j.oficio === o);
+  const g = p.lista().find((j) => j.gafe);
+  assert.equal(p.lista().filter((j) => j.oficio).length, 4);
+  assert.equal(g.oficio, null);
+  const v = p.lista().find((j) => !j.gafe && !j.oficio);
+  Object.assign(g, { x: 0, z: 3 });
+  Object.assign(v, { x: 0, z: 4 });
+  assert.ok(p.accion(g.id, { tipo: 'gafar', a: v.id }, 60000));
+  assert.equal(de('portera').aviso.t, 'golpe');
+  Object.assign(de('hacienda'), { x: 0, z: 5 });
+  assert.equal(p.accion(de('hacienda').id, { tipo: 'reanimar' }, 60100), false);
+  assert.ok(p.accion(de('hacienda').id, { tipo: 'inspeccionar', a: g.id }, 60100));
+  assert.deepEqual(de('hacienda').aviso, { t: 'renta', de: g.id, hechas: 0, total: 5, n: 1 });
+  assert.equal(p.accion(de('hacienda').id, { tipo: 'inspeccionar', a: g.id }, 61000), false);
+  Object.assign(de('medico'), { x: 0, z: 5 });
+  assert.ok(p.accion(de('medico').id, { tipo: 'reanimar' }, 60200));
+  assert.equal(v.vivo, true);
+  assert.equal(p.cuerpos.length, 0);
+  const [mx, mz] = MAPAS.sol.metro[0];
+  Object.assign(de('metro'), { x: mx, z: mz });
+  Object.assign(de('portera'), { x: mx, z: mz });
+  assert.equal(p.accion(de('portera').id, { tipo: 'metro' }, 60300), false);
+  assert.ok(p.accion(de('metro').id, { tipo: 'metro' }, 60300));
+  assert.ok(p.accion(g.id, { tipo: 'apagon' }, 60400));
+  assert.ok(p.vista(g.id, 60500).apagon > 0);
+});
+
 test('no se puede atravesar el mapa a saltos', () => {
   const p = new Partida({ mapa: 'sol', jugadores: gente(5, false), ahora: 0 });
   const j = p.j.j0;

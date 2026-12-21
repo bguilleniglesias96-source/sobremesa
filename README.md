@@ -24,10 +24,12 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 
 - El anfitrión elige barrio (Sol, Nuevos Ministerios o Atocha) y cuántas misiones hace cada persona.
 - Los **vecinos** hacen misiones. Ganan si las acaban todas o si descubren a los gafes.
-- El **gafe** (dos a partir de 8 jugadores) convierte en estatua a quien pilla solo y puede moverse en metro. Gana cuando quedan tantos gafes como vecinos.
-- Quien encuentra una estatua avisa, se habla y se vota. Cada persona puede convocar además una reunión desde el punto de salida.
+- El **gafe** (dos a partir de 8 jugadores) tumba a quien pilla solo, puede moverse en metro y provocar un apagón. Gana cuando quedan tantos gafes como vecinos.
+- Quien encuentra a alguien en el suelo da la voz, se habla y se vota. Cada persona puede convocar además una reunión desde el punto de salida.
+- Algunos vecinos tienen **oficio**: el médico de la Seguridad Social levanta a alguien una vez, el inspector de Hacienda mira cuántas misiones ha hecho otra persona, el técnico de Metro viaja entre bocas y la portera oye por dónde ha caído alguien.
 - En la calle solo te oye quien está cerca. Quien ha caído sigue haciendo sus misiones.
-- Mandos: palanca táctil o WASD / flechas; E, Q y F para los botones de acción.
+- Mandos: palanca táctil o WASD / flechas; E, Q, F y R para los botones de acción.
+- Cada persona puede cambiar su personaje: cuerpo, piel, pelo, peinado, ropa y detalles.
 
 ## Reglas de La Última
 
@@ -49,6 +51,7 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/mapas.js` | Los tres barrios: edificios, calles y misiones |
 | `js/misiones.js` | Minijuegos de las misiones |
 | `js/gafe3d.js`, `js/gafeui.js` | Mundo en 3D y pantalla de El Gafe |
+| `js/personaje.js`, `js/editor.js` | Aspecto de los personajes y su editor |
 | `js/frases.js` | Frases reales de los bots |
 | `js/app.js` | Portada, salas y mesa |
 | `js/cartas.js` | Dibujo de las cartas en SVG |
