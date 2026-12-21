@@ -11,6 +11,8 @@ Juegos de cartas para jugar con amigos desde el navegador, cada uno en su móvil
 3. Pulsa **Invitar a amigos** y pasa el enlace.
 4. Si eres el anfitrión, puedes añadir bots. Llevan nombres de políticos españoles al azar.
 
+Quien llegue con la partida empezada mira y juega en la siguiente ronda.
+
 La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba.
 
 ## Juegos
@@ -36,6 +38,7 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/bots.js` | Lista de nombres de los bots |
 | `js/app.js` | Pantallas |
 | `js/cartas.js` | Dibujo de las cartas en SVG |
+| `js/sonido.js` | Efectos y música, generados con Web Audio |
 | `js/animaciones.js` | Barajar, repartir, volar cartas y lluvia de billetes |
 
 Pruebas: `npm test` (Node 20 o posterior).

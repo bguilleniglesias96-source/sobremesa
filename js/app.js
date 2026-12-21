@@ -4,6 +4,7 @@ import { limpiarNombre, MAX_JUGADORES, TIEMPO_TURNO, TIEMPO_UNO } from './sala.j
 import { COLORES, CARTAS_INICIALES } from './ultima.js';
 import { COLOR, sprite, joya, dibujar, DORSO } from './cartas.js';
 import { limpiar, caja, volar, repartir, cartel, lluvia, quieto } from './animaciones.js';
+import { activo, alternar, ambientar, tocar, vibrar } from './sonido.js';
 
 document.body.insertAdjacentHTML('afterbegin', sprite());
 const app = document.getElementById('app');
@@ -46,6 +47,14 @@ const nombreCarta = (c) => `${NOMBRES[c.valor] ?? c.valor}${c.color ? `, ${COLOR
 const carta = (c, clase = '') =>
   `<div class="carta ${clase}" role="img" aria-label="${nombreCarta(c)}">${dibujar(c)}</div>`;
 
+const ICONOS = {
+  musica: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  efectos: '<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+};
+const interruptor = (cual) => `<button class="icono" data-hacer="${cual}" aria-pressed="${activo[cual]}" aria-label="${cual === 'musica' ? 'Música' : 'Sonidos y vibración'}">
+  <svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[cual]}${activo[cual] ? '' : '<path class="tacha" d="M3 3 21 21"/>'}</svg></button>`;
+const mandos = () => `<span class="mandos">${interruptor('musica')}${interruptor('efectos')}</span>`;
+
 // --- Pantallas ---
 function pantallaAlta() {
   app.innerHTML = `<main class="pagina centro">
@@ -62,7 +71,7 @@ function pantallaAlta() {
 function pantallaMenu() {
   const muestra = [{ color: 'esmeralda', valor: '7' }, { color: 'oro', valor: '+2' }, { color: 'rubi', valor: '1' }];
   app.innerHTML = `<main class="pagina">
-    <div class="saludo"><h1>Hola, ${esc(nombre)}</h1><button class="enlace" data-hacer="renombrar">Cambiar nombre</button></div>
+    <div class="saludo"><h1>Hola, ${esc(nombre)}</h1>${mandos()}<button class="enlace" data-hacer="renombrar">Cambiar nombre</button></div>
     <section class="hoja juego">
       <div class="muestra" aria-hidden="true">${muestra.map((c) => carta(c)).join('')}</div>
       <div class="texto"><h2>La Última</h2>
@@ -96,7 +105,7 @@ function pantallaSala() {
     !j.presente && 'sin conexión', j.victorias && `${j.victorias} ${j.victorias === 1 ? 'victoria' : 'victorias'}`,
   ].filter(Boolean).join(', ');
   app.innerHTML = `<main class="pagina">
-    <div class="saludo"><h1>La Última</h1><button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
+    <div class="saludo"><h1>La Última</h1>${mandos()}<button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
     <section class="hoja"><h2>Código de la sala</h2>
       <div class="gran-codigo">${v.codigo}</div>
       <button class="boton oro" data-hacer="compartir">Invitar a amigos</button>
@@ -146,8 +155,10 @@ function pantallaMesa() {
   const miTurno = p.turno === v.yo && !reparto;
   const cuantas = (id) => (reparto ? reparto.tiene[id] ?? 0 : p.cuantas[id]);
   const i = p.orden.indexOf(v.yo);
-  const rivales = [...p.orden.slice(i + 1), ...p.orden.slice(0, i)];
-  const total = p.orden.length;
+  const rivales = [...p.orden.slice(i + 1), ...p.orden.slice(0, Math.max(i, 0))];
+  const mirando = i < 0;
+  const total = p.orden.length + (mirando ? 1 : 0); // quien mira ocupa el hueco de abajo
+  const publico = v.jugadores.filter((j) => !p.orden.includes(j.id) && j.presente && j.id !== v.yo);
   const conTurno = reparto || p.ganador ? null : p.turno;
   const [lx, ly] = conTurno && conTurno !== v.yo ? lugar(rivales.indexOf(conTurno) + 1, total) : [0, 1];
   const puedeRobar = miTurno && p.robada === null;
@@ -169,8 +180,8 @@ function pantallaMesa() {
   const subida = document.querySelector('.mano')?.scrollTop ?? 0;
 
   app.innerHTML = `<main class="mesa ${reparto ? 'repartiendo' : ''}">
-    <div class="barra"><span>Sala <strong>${v.codigo}</strong> ${textoEstado()}</span>
-      <button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
+    <div class="barra"><button class="enlace" data-hacer="compartir" aria-label="Sala ${v.codigo}. Invitar a amigos">Sala <strong>${v.codigo}</strong></button>${textoEstado()}
+      ${mandos()}<button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
     <div class="ronda ${rivales.length > 3 ? 'muchos' : ''}">
       <div class="tapete">${conTurno ? `<div class="luz" style="left:${50 + lx * 50}%;top:${50 + ly * 50}%"></div>` : ''}</div>
       <svg class="sentido ${p.sentido < 0 ? 'reves' : ''}" viewBox="0 0 200 200" role="img" aria-label="Sentido: ${p.sentido < 0 ? 'contrario al reloj' : 'del reloj'}" style="animation-delay:-${Date.now() % 24000}ms">
@@ -200,7 +211,9 @@ function pantallaMesa() {
     <section class="mio ${miTurno ? 'turno' : ''}" aria-label="Tu mano">
       ${miTurno && finTurno ? `<div class="barra-tiempo" style="${gastado(finTurno, TIEMPO_TURNO)}"></div>` : ''}
       <div class="orden"><p>${texto} <span class="nota" id="reloj"></span></p><div class="fila">${botones}</div></div>
-      ${p.ganador && !mando ? '<p class="pronto">El anfitrión puede empezar otra ronda.</p>' : ''}
+      ${mirando ? `<p class="pronto"><strong>Estás mirando.</strong> ${p.ganador ? 'Entras en cuanto empiece la próxima ronda.' : 'Juegas en la próxima ronda.'}</p>` : ''}
+      ${publico.length ? `<p class="pronto">${publico.length === 1 ? 'Mira' : 'Miran'}: ${publico.map((j) => esc(j.nombre)).join(', ')}</p>` : ''}
+      ${p.ganador && !mando && !mirando ? '<p class="pronto">El anfitrión puede empezar otra ronda.</p>' : ''}
       <div class="mano ${miTurno ? 'toca' : ''}">${orden.map((c, k) => `<button class="carta ${reparto && k >= (reparto.tiene[v.yo] ?? 0) ? 'falta' : ''}" data-hacer="jugar" data-carta="${c.id}"
         ${p.jugables.includes(c.id) && !reparto ? '' : 'disabled'} aria-label="${nombreCarta(c)}">${dibujar(c)}</button>`).join('')}
         ${p.sinAvisar[v.yo] && !p.ganador ? `<button class="uno" data-hacer="uno"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finUno, TIEMPO_UNO)}"/></svg>¡UNO!</button>` : ''}</div>
@@ -218,17 +231,22 @@ function pantallaMesa() {
   pintarReloj();
 }
 
+let tictac = 0;
 function pintarReloj() {
   const r = document.getElementById('reloj');
   if (!r) return;
   const s = Math.ceil((finTurno - Date.now()) / 1000);
   r.textContent = finTurno && !reparto && s >= 0 ? `${s} s` : '';
   r.classList.toggle('prisa', s <= 5);
+  if (vista?.partida?.turno === vista?.yo && finTurno && !reparto && s <= 5 && s > 0 && s !== tictac) tocar('prisa');
+  tictac = s;
 }
 setInterval(pintarReloj, 500);
 
 let ultima = '';
 function pintar() {
+  ambientar(!!nombre && !editando && !(codigo && !sesion));
+  document.title = vista?.partida?.turno === vista?.yo && vista?.partida && !reparto ? '¡Te toca! Sobremesa' : 'Sobremesa: juegos con amigos';
   const foco = document.activeElement?.dataset ?? {};
   let pantalla;
   if (!nombre || editando || (codigo && !sesion)) { pantalla = 'alta'; pantallaAlta(); }
@@ -250,6 +268,8 @@ const mazoEn = () => caja(document.querySelector('.dorso'));
 function empezarReparto(v) {
   reparto = { ronda: v.ronda, tiene: {} };
   pintar();
+  tocar('barajar');
+  tocar('barajar', 520);
   const mio = reparto;
   repartir({
     jugadores: v.partida.orden,
@@ -259,6 +279,7 @@ function empezarReparto(v) {
     alRecibir(id, n) {
       if (reparto !== mio) return;
       mio.tiene[id] = Math.max(n, mio.tiene[id] ?? 0);
+      if (!quieto()) tocar('repartir');
       if (id === vista.yo) {
         const c = document.querySelectorAll('.mano .carta')[n - 1];
         c?.classList.remove('falta');
@@ -271,6 +292,8 @@ function empezarReparto(v) {
       const m = mazoEn();
       pintar();
       volar({ de: m, a: caja(ocultar('.arriba')), carta: vista.partida.mesa, alLlegar: mostrar });
+      tocar('carta', 350);
+      if (vista.partida.turno === vista.yo) avisarTurno(500);
     },
   });
 }
@@ -282,6 +305,34 @@ function ocultar(s) {
   return el;
 }
 const mostrar = () => { const el = document.querySelector('.arriba'); if (el) el.style.visibility = ''; };
+
+function avisarTurno(espera = 0) {
+  tocar('turno', espera);
+  vibrar(90);
+}
+const SUENA = { salta: 'salta', gira: 'gira', '+2': 'fichas', '+4': 'fichas', color: 'color' };
+
+// Lo que se oye. Va aparte de las animaciones para que avise aunque la pestaña esté oculta.
+function sonarCambios(antes) {
+  const p = vista.partida;
+  if (p.mesa.id !== antes.mesa.id) {
+    tocar('carta', 330);
+    if (SUENA[p.mesa.valor]) tocar(SUENA[p.mesa.valor], 400);
+  }
+  const suma = (x) => Object.values(x.cuantas).reduce((a, b) => a + b, 0);
+  const robadas = suma(p) - suma(antes) + (p.mesa.id !== antes.mesa.id ? 1 : 0);
+  for (let k = 0; k < Math.min(robadas, 8); k++) tocar('robar', 120 + k * 110);
+  if (p.orden.some((id) => p.avisos[id] && !antes.avisos[id])) tocar('uno');
+  if (p.sinAvisar[vista.yo] && !antes.sinAvisar[vista.yo]) vibrar([120, 60, 120]);
+  if (/ y roba 2$/.test(p.suceso) && p.suceso !== antes.suceso) {
+    tocar('multa');
+    if (antes.sinAvisar[vista.yo] && !p.sinAvisar[vista.yo]) vibrar(300);
+  }
+  if (p.ganador && !antes.ganador) {
+    tocar(p.ganador === vista.yo ? 'gana' : 'fin', 450);
+    if (p.ganador === vista.yo) vibrar([100, 60, 100, 60, 250]);
+  } else if (p.turno === vista.yo && (antes.turno !== vista.yo || p.jugada !== antes.jugada)) avisarTurno(480);
+}
 
 // Compara la mesa de antes con la de ahora y anima lo que ha pasado.
 function animarCambios(antes, origen) {
@@ -325,7 +376,11 @@ function alVer(v) {
   if (reparto && (!v.partida || v.ronda !== reparto.ronda || v.partida.jugada > 0)) { reparto = null; limpiar(); }
   if (v.partida && v.reparto > 1500 && antes?.ronda !== v.ronda) return empezarReparto(v);
   pintar();
-  if (v.partida && antes?.partida && antes.ronda === v.ronda && !reparto) animarCambios(antes.partida, origen);
+  if (v.partida && antes?.partida && antes.ronda === v.ronda && !reparto) {
+    animarCambios(antes.partida, origen);
+    sonarCambios(antes.partida);
+  }
+  if (!v.partida && antes && v.jugadores.length > antes.jugadores.length) tocar('entra');
 }
 function alEstado(e) {
   if (e === estado) return;
@@ -376,7 +431,12 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('[data-hacer]');
   if (!b || b.disabled) return;
   const hacer = b.dataset.hacer;
-  if (hacer === 'renombrar') { editando = true; pintar(); }
+  if (hacer === 'musica' || hacer === 'efectos') {
+    // Solo se cambia el botón, para no borrar lo que se esté escribiendo.
+    alternar(hacer);
+    b.outerHTML = interruptor(hacer);
+    app.querySelector(`[data-hacer="${hacer}"]`).focus({ preventScroll: true });
+  } else if (hacer === 'renombrar') { editando = true; pintar(); }
   else if (hacer === 'crear') { codigo = nuevoCodigo(); abrirSala(true); }
   else if (hacer === 'compartir') compartir();
   else if (hacer === 'salir') {

@@ -80,9 +80,16 @@ label { font-weight: 700; }
 .fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .fila > .crece { flex: 1 1 150px; min-width: 0; }
 .nota { color: var(--suave); font-size: 15.5px; }
-.saludo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.saludo h1 { font: 400 clamp(25px, 7.4vw, 34px)/1.1 Limelight, serif; color: var(--oro); overflow-wrap: anywhere; }
+.saludo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.saludo h1 { flex: 1 1 auto; font: 400 clamp(25px, 7.4vw, 34px)/1.1 Limelight, serif; color: var(--oro); overflow-wrap: anywhere; }
 .enlace { background: none; border: 0; padding: 10px 6px; color: var(--marfil); text-decoration: underline; text-decoration-color: var(--oro); text-underline-offset: 4px; flex: none; }
+
+.mandos { display: flex; gap: 2px; }
+.icono { width: 44px; height: 44px; padding: 10px; border: 0; border-radius: var(--radio); background: none; color: var(--oro-claro); }
+.icono:hover { background: #26272d; }
+.icono[aria-pressed="false"] { color: #a39a86; }
+.icono svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icono .tacha { stroke: #ff9aa9; stroke-width: 2.5; }
 
 /* --- Menú de juegos --- */
 .juego { grid-template-columns: 122px 1fr; gap: 20px; align-items: center; }

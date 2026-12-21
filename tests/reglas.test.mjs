@@ -143,12 +143,22 @@ test('la sala: permisos del anfitrión, token secreto y partida completa con un 
   assert.equal(s.jugadores.length, 3);
   assert.ok(!JSON.stringify(s.vista(b)).includes('token-'));
   s.recibir(a, { tipo: 'empezar' });
-  assert.ok(s.entrar('token-cccc', 'Tarde').error);
+  const t = s.entrar('token-cccc', 'Tarde').id;
+  const vt = s.vista(t).partida;
+  assert.deepEqual(vt.mano, []); // mira, pero no ve cartas ni juega
+  assert.ok(!vt.orden.includes(t));
+  s.listo = 0;
+  assert.equal(s.aplicar(t, { tipo: 'robar' }), false);
   s.ausentar(a);
   s.ausentar(b);
   for (let i = 0; i < 400 && !s.partida.ganador; i++) await new Promise((r) => setTimeout(r, 20));
   assert.ok(s.partida.ganador);
   assert.equal(s.jugadores.reduce((n, j) => n + j.victorias, 0), 1);
   assert.equal(s.entrar('token-aaaa', 'Ana').id, a);
+  s.entrar('token-dddd', 'Se va');
+  s.ausentar(s.porToken('token-dddd').id);
+  s.recibir(a, { tipo: 'empezar' });
+  assert.equal(s.partida.orden.length, 4);
+  assert.ok(s.partida.orden.includes(t));
   s.parar();
 });

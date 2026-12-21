@@ -45,7 +45,7 @@ export class Sala {
       this.cambio();
       return { id: ya.id };
     }
-    if (this.partida) return { error: 'La partida ya ha empezado. Pide que te avisen al terminar.' };
+    // Si la partida ya ha empezado, entra a mirar y juega en la siguiente ronda.
     if (this.jugadores.length >= MAX_JUGADORES) return { error: 'La sala está llena.' };
     let limpio = limpiarNombre(nombre) || 'Sin nombre';
     const base = limpio;
@@ -64,8 +64,10 @@ export class Sala {
     this.cambio();
   }
 
+  juega(id) { return !!this.partida?.orden.includes(id); }
+
   salir(id) {
-    if (this.partida) return this.ausentar(id);
+    if (this.juega(id)) return this.ausentar(id);
     this.jugadores = this.jugadores.filter((j) => j.id !== id);
     this.cambio();
   }
@@ -91,6 +93,8 @@ export class Sala {
         break;
       case 'empezar':
         if (!manda || (this.partida && !this.partida.ganador)) return;
+        // Quien se sentó a mirar y se ha ido no entra en la ronda.
+        if (this.partida) this.jugadores = this.jugadores.filter((j) => j.presente || this.juega(j.id));
         if (this.jugadores.length < 2) return;
         this.partida = nuevaPartida(this.jugadores.map((j) => j.id), { acumular: this.acumular });
         this.ronda++;
