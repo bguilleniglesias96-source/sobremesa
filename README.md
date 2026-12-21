@@ -35,7 +35,9 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/red.js` | Conexión entre jugadores (WebRTC con PeerJS) |
 | `js/bots.js` | Lista de nombres de los bots |
 | `js/app.js` | Pantallas |
+| `js/cartas.js` | Dibujo de las cartas en SVG |
+| `js/animaciones.js` | Barajar, repartir, volar cartas y lluvia de billetes |
 
 Pruebas: `npm test` (Node 20 o posterior).
 
-Usa [PeerJS](https://peerjs.com) (licencia MIT) y la tipografía [Gabarito](https://github.com/naipefoundry/gabarito) (licencia OFL). Proyecto de aficionados, sin relación con ninguna marca de juegos.
+Usa [PeerJS](https://peerjs.com) (licencia MIT) y las tipografías [Gabarito](https://github.com/naipefoundry/gabarito) y Limelight (licencia OFL). Proyecto de aficionados, sin relación con ninguna marca de juegos.

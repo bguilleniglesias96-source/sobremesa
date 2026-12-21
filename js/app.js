@@ -1,8 +1,11 @@
 // Pantallas: alta, menú de juegos, sala de espera y mesa.
 import { nuevoCodigo, limpiarCodigo, salaGuardada, serAnfitrion, serInvitado } from './red.js';
 import { limpiarNombre, MAX_JUGADORES } from './sala.js';
-import { COLORES } from './ultima.js';
+import { COLORES, CARTAS_INICIALES } from './ultima.js';
+import { COLOR, sprite, joya, dibujar, DORSO } from './cartas.js';
+import { limpiar, caja, volar, repartir, cartel, lluvia, quieto } from './animaciones.js';
 
+document.body.insertAdjacentHTML('afterbegin', sprite());
 const app = document.getElementById('app');
 const dialogo = document.getElementById('colores');
 const aviso = document.getElementById('aviso');
@@ -23,11 +26,10 @@ let sesion = null;
 let vista = null;
 let estado = '';
 let finTurno = 0;
-let mesaAnterior = null;
+let reparto = null; // { ronda, tiene: { jugador: cartas ya recibidas } } mientras se reparte
 let editando = false;
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const COLOR = { tomate: 'Tomate', limon: 'Limón', oliva: 'Oliva', mar: 'Mar' };
 
 let relojAviso;
 function avisar(texto) {
@@ -36,60 +38,39 @@ function avisar(texto) {
   relojAviso = setTimeout(() => { aviso.textContent = ''; }, 4500);
 }
 
-// --- Dibujo de cartas: cada color lleva su forma, para no depender del color ---
-const FORMAS = {
-  tomate: '<circle cx="12" cy="12" r="9"/>',
-  limon: '<path d="M12 2 22 12 12 22 2 12Z"/>',
-  oliva: '<path d="M12 3 22 21H2Z"/>',
-  mar: '<path d="M2 9c3.3-5 6.7-5 10 0s6.7 5 10 0v8c-3.3 5-6.7 5-10 0s-6.7-5-10 0Z"/>',
-};
-const forma = (color, t = 18) =>
-  `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${FORMAS[color]}</svg>`;
-const trazo = (d) =>
-  `<svg width="60%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const SIMBOLOS = {
-  salta: trazo('<path d="M3 17C5 6 17 5 20 14"/><path d="m14.5 13 5.5 1.5L21.500 9"/>'),
-  gira: trazo('<path d="M4 9h15l-4-5"/><path d="M20 15H5l4 5"/>'),
-  color: '<span class="cuatro"><i style="--p:var(--tomate)"></i><i style="--p:var(--limon)"></i><i style="--p:var(--oliva)"></i><i style="--p:var(--mar)"></i></span>',
-};
 const NOMBRES = { salta: 'salta turno', gira: 'cambio de sentido', color: 'cambio de color', '+2': 'más dos', '+4': 'más cuatro y cambio de color' };
 const nombreCarta = (c) => `${NOMBRES[c.valor] ?? c.valor}${c.color ? `, ${COLOR[c.color]}` : ''}`;
 
-function dentroCarta(c) {
-  const v = SIMBOLOS[c.valor] ?? `<span class="valor">${c.valor}</span>`;
-  if (c.valor === '+4') return v + SIMBOLOS.color;
-  return v + (c.color ? forma(c.color) : '');
-}
 const carta = (c, clase = '') =>
-  `<div class="carta ${c.color ?? ''} ${clase}" role="img" aria-label="${nombreCarta(c)}">${dentroCarta(c)}</div>`;
+  `<div class="carta ${clase}" role="img" aria-label="${nombreCarta(c)}">${dibujar(c)}</div>`;
 
 // --- Pantallas ---
 function pantallaAlta() {
   app.innerHTML = `<main class="pagina centro">
     <div class="marca"><h1>Sobremesa</h1>
-      <p>${codigo ? 'Te han invitado a una partida.' : 'Los juegos de siempre con tus amigos, cada uno desde su móvil.'}</p></div>
+      <p>${codigo ? 'Te han invitado a una partida.' : 'Los juegos de siempre con tus amigos, ahora sobre mármol.'}</p></div>
     <form class="hoja" data-form="alta">
       <label for="nombre">¿Cómo te llamas?</label>
       <input class="campo" id="nombre" maxlength="16" autocomplete="nickname" required value="${esc(nombre)}">
-      <button class="boton">${codigo ? `Entrar en la sala ${codigo}` : 'Entrar'}</button>
+      <button class="boton oro">${codigo ? `Entrar en la sala ${codigo}` : 'Entrar'}</button>
     </form></main>`;
   document.getElementById('nombre').focus();
 }
 
 function pantallaMenu() {
-  const muestra = [{ color: 'oliva', valor: '7' }, { color: 'limon', valor: '+2' }, { color: 'tomate', valor: '1' }];
+  const muestra = [{ color: 'esmeralda', valor: '7' }, { color: 'oro', valor: '+2' }, { color: 'rubi', valor: '1' }];
   app.innerHTML = `<main class="pagina">
     <div class="saludo"><h1>Hola, ${esc(nombre)}</h1><button class="enlace" data-hacer="renombrar">Cambiar nombre</button></div>
     <section class="hoja juego">
       <div class="muestra" aria-hidden="true">${muestra.map((c) => carta(c)).join('')}</div>
       <div class="texto"><h2>La Última</h2>
         <p class="nota">Quédate sin cartas antes que nadie. Y avisa cuando te quede una. De 2 a ${MAX_JUGADORES} jugadores.</p>
-        <button class="boton" data-hacer="crear">Crear partida</button></div>
+        <button class="boton oro" data-hacer="crear">Crear partida</button></div>
     </section>
     <form class="hoja" data-form="unirse">
       <label for="codigo">¿Te han pasado un código?</label>
       <div class="fila"><input class="campo codigo crece" id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-        <button class="boton claro">Unirme</button></div>
+        <button class="boton">Unirme</button></div>
     </form>
     <div class="pronto"><strong>Próximos juegos</strong><p>Frases gamberras y La República</p></div>
   </main>`;
@@ -98,7 +79,7 @@ function pantallaMenu() {
 function pantallaEspera() {
   app.innerHTML = `<main class="pagina centro"><div class="hoja">
     <h2>Buscando la sala ${codigo}</h2><p class="nota">Suele tardar unos segundos.</p>
-    <button class="boton claro" data-hacer="salir">Cancelar</button></div></main>`;
+    <button class="boton" data-hacer="salir">Cancelar</button></div></main>`;
 }
 
 const textoEstado = () => (estado === 'sin-red' || estado === 'reconectando' ? 'Reconectando…' : '');
@@ -116,18 +97,18 @@ function pantallaSala() {
     <div class="saludo"><h1>La Última</h1><button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
     <section class="hoja"><h2>Código de la sala</h2>
       <div class="gran-codigo">${v.codigo}</div>
-      <button class="boton" data-hacer="compartir">Invitar a amigos</button>
+      <button class="boton oro" data-hacer="compartir">Invitar a amigos</button>
       <p class="nota">${textoEstado() || (mando ? 'Deja esta página abierta: la partida vive en tu dispositivo.' : `Cuando ${esc(jefe)} empiece, entrarás en la mesa.`)}</p>
     </section>
     <section class="hoja"><h2>${v.jugadores.length} de ${MAX_JUGADORES} jugadores</h2>
       <ul class="lista">${v.jugadores.map((j) => `<li><span class="quien">${esc(j.nombre)} <span class="nota">${detalle(j)}</span></span>
         ${mando && j.id !== v.yo ? `<button class="quitar" data-hacer="quitar" data-id="${j.id}" aria-label="Quitar a ${esc(j.nombre)}">Quitar</button>` : ''}</li>`).join('')}</ul>
-      ${mando ? `<button class="boton claro" data-hacer="bot" ${lleno ? 'disabled' : ''}>Añadir un bot</button>` : ''}
+      ${mando ? `<button class="boton" data-hacer="bot" ${lleno ? 'disabled' : ''}>Añadir un bot</button>` : ''}
     </section>
     ${mando ? `<section class="hoja">
       <label class="casilla"><input type="checkbox" data-cambia="acumular" ${v.acumular ? 'checked' : ''}>
         <span><strong>Acumular +2 y +4</strong><span class="nota">Si tienes otro, lo echas y se suma para el siguiente.</span></span></label>
-      <button class="boton limon" data-hacer="empezar" ${v.jugadores.length < 2 ? 'disabled' : ''}>Empezar partida</button>
+      <button class="boton oro" data-hacer="empezar" ${v.jugadores.length < 2 ? 'disabled' : ''}>Empezar partida</button>
       ${v.jugadores.length < 2 ? '<p class="nota">Hacen falta al menos 2 jugadores. Invita a alguien o añade un bot.</p>' : ''}</section>`
     : v.acumular ? '<p class="pronto">En esta partida se acumulan los +2 y +4.</p>' : ''}
   </main>`;
@@ -138,23 +119,24 @@ function pantallaMesa() {
   const p = v.partida;
   const de = (id) => v.jugadores.find((j) => j.id === id);
   const mando = v.yo === v.anfitrion;
-  const miTurno = p.turno === v.yo;
+  const miTurno = p.turno === v.yo && !reparto;
+  const cuantas = (id) => (reparto ? reparto.tiene[id] ?? 0 : p.cuantas[id]);
   const i = p.orden.indexOf(v.yo);
   let rivales = [...p.orden.slice(i + 1), ...p.orden.slice(0, i)];
   if (p.sentido < 0) rivales = rivales.reverse(); // siempre en el orden en que van a jugar
   const estadoRival = (j) => {
     if (p.avisos[j.id] && p.cuantas[j.id] === 1) return '¡Última!';
     if (!j.presente) return 'Sin conexión';
+    if (reparto) return j.bot ? 'Bot' : '';
     if (p.turno === j.id) return j.bot ? 'Pensando' : 'Le toca';
     return j.bot ? 'Bot' : '';
   };
   const puedeAvisar = !p.ganador && !p.avisos[v.yo] && (p.mano.length === 1 || (p.mano.length === 2 && miTurno));
-  const nueva = mesaAnterior !== p.mesa.id;
-  mesaAnterior = p.mesa.id;
   const puedeRobar = miTurno && p.robada === null;
 
   let texto;
   if (p.ganador) texto = p.ganador === v.yo ? '¡Has ganado!' : `Gana ${esc(de(p.ganador).nombre)}`;
+  else if (reparto) texto = 'Repartiendo';
   else if (!miTurno) texto = `Turno de ${esc(de(p.turno).nombre)}`;
   else if (p.pendiente) texto = p.jugables.length ? `Responde o roba ${p.pendiente}` : `Te toca robar ${p.pendiente}`;
   else if (p.robada !== null) texto = 'Puedes jugar la que has robado';
@@ -162,34 +144,34 @@ function pantallaMesa() {
 
   const botones = [
     p.pillable && p.pillable !== v.yo ? `<button class="boton pillar" data-hacer="pillar">¡Pillar a ${esc(de(p.pillable).nombre)}!</button>` : '',
-    miTurno && p.robada !== null ? '<button class="boton claro" data-hacer="pasar">Me la quedo</button>' : '',
-    puedeAvisar ? '<button class="boton limon" data-hacer="ultima">¡Última!</button>' : '',
-    p.ganador && mando ? '<button class="boton claro" data-hacer="sala">Volver a la sala</button><button class="boton limon" data-hacer="empezar">Otra ronda</button>' : '',
+    miTurno && p.robada !== null ? '<button class="boton" data-hacer="pasar">Me la quedo</button>' : '',
+    puedeAvisar ? '<button class="boton oro" data-hacer="ultima">¡Última!</button>' : '',
+    p.ganador && mando ? '<button class="boton" data-hacer="sala">Volver a la sala</button><button class="boton oro" data-hacer="empezar">Otra ronda</button>' : '',
   ].join('');
   const orden = [...p.mano].sort((a, b) =>
     (a.color ? COLORES.indexOf(a.color) : 9) - (b.color ? COLORES.indexOf(b.color) : 9) || a.valor.localeCompare(b.valor));
   const subida = document.querySelector('.mano')?.scrollTop ?? 0;
 
-  app.innerHTML = `<main class="mesa">
+  app.innerHTML = `<main class="mesa ${reparto ? 'repartiendo' : ''}">
     <div class="barra"><span>Sala <strong>${v.codigo}</strong> ${textoEstado()}</span>
       <button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
-    <ul class="rivales ${rivales.length > 3 ? 'muchos' : ''}" aria-label="Rivales, en orden de turno">${rivales.map(de).map((j) => `<li class="rival ${p.turno === j.id ? 'turno' : ''} ${j.presente ? '' : 'ausente'} ${p.avisos[j.id] && p.cuantas[j.id] === 1 ? 'avisa' : ''}">
-      <span class="cuantas" aria-label="${p.cuantas[j.id]} cartas">${p.cuantas[j.id]}</span>
+    <ul class="rivales ${rivales.length > 3 ? 'muchos' : ''}" aria-label="Rivales, en orden de turno">${rivales.map(de).map((j) => `<li data-sitio="${j.id}" class="rival ${p.turno === j.id && !reparto ? 'turno' : ''} ${j.presente ? '' : 'ausente'} ${p.avisos[j.id] && p.cuantas[j.id] === 1 ? 'avisa' : ''}">
+      <span class="cuantas" aria-label="${cuantas(j.id)} cartas">${DORSO}<b>${cuantas(j.id)}</b></span>
       <span class="nombre">${esc(j.nombre)}</span><span class="estado">${estadoRival(j)}</span></li>`).join('')}</ul>
     <div class="centro-mesa">
       <div class="montones">
         <button class="carta dorso" data-hacer="robar" ${puedeRobar ? '' : 'disabled'} aria-label="Robar${p.pendiente ? ` ${p.pendiente}` : ''}">
-          ${puedeRobar ? `<span class="robar">Robar${p.pendiente ? ` ${p.pendiente}` : ''}</span>` : ''}</button>
-        ${carta(p.mesa, nueva ? 'cae' : '')}
-        <div class="palo ${p.color}"><span class="ficha">${forma(p.color, 24)}</span>${COLOR[p.color]}</div>
+          ${DORSO}${puedeRobar ? `<span class="robar">Robar${p.pendiente ? ` ${p.pendiente}` : ''}</span>` : ''}</button>
+        ${reparto ? `<div class="carta hueco"></div>` : carta(p.mesa, 'arriba')}
+        <div class="palo">${reparto ? '' : `${joya(p.color, 54)}${COLOR[p.color]}`}</div>
       </div>
-      <p class="suceso" aria-live="polite">${esc(p.suceso)}</p>
+      <p class="suceso" aria-live="polite">${reparto ? 'Barajando y repartiendo' : esc(p.suceso)}</p>
     </div>
     <section class="mio ${miTurno ? 'turno' : ''}" aria-label="Tu mano">
       <div class="orden"><p>${texto} <span class="nota" id="reloj"></span></p><div class="fila">${botones}</div></div>
       ${p.ganador && !mando ? '<p class="pronto">El anfitrión puede empezar otra ronda.</p>' : ''}
-      <div class="mano ${miTurno ? 'toca' : ''}">${orden.map((c) => `<button class="carta ${c.color ?? ''}" data-hacer="jugar" data-carta="${c.id}"
-        ${p.jugables.includes(c.id) ? '' : 'disabled'} aria-label="${nombreCarta(c)}">${dentroCarta(c)}</button>`).join('')}</div>
+      <div class="mano ${miTurno ? 'toca' : ''}">${orden.map((c, k) => `<button class="carta ${reparto && k >= (reparto.tiene[v.yo] ?? 0) ? 'falta' : ''}" data-hacer="jugar" data-carta="${c.id}"
+        ${p.jugables.includes(c.id) && !reparto ? '' : 'disabled'} aria-label="${nombreCarta(c)}">${dibujar(c)}</button>`).join('')}</div>
     </section></main>`;
   document.querySelector('.mano').scrollTop = subida;
   pintarReloj();
@@ -220,11 +202,87 @@ function pintar() {
 }
 
 // --- Entrar y salir de salas ---
+const sitio = (id) => (id === vista.yo ? document.querySelector('.mano') : document.querySelector(`[data-sitio="${id}"] .cuantas`));
+const mazoEn = () => caja(document.querySelector('.dorso'));
+
+function empezarReparto(v) {
+  reparto = { ronda: v.ronda, tiene: {} };
+  pintar();
+  const mio = reparto;
+  repartir({
+    jugadores: v.partida.orden,
+    cartas: CARTAS_INICIALES,
+    mazo: mazoEn,
+    destino: (id, n) => caja(id === vista.yo ? document.querySelectorAll('.mano .carta')[n] : sitio(id)),
+    alRecibir(id, n) {
+      if (reparto !== mio) return;
+      mio.tiene[id] = Math.max(n, mio.tiene[id] ?? 0);
+      if (id === vista.yo) {
+        const c = document.querySelectorAll('.mano .carta')[n - 1];
+        c?.classList.remove('falta');
+        c?.animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotateY(0)' }], 200);
+      } else sitio(id)?.querySelector('b')?.replaceChildren(String(n));
+    },
+    alAcabar() {
+      if (reparto !== mio) return;
+      reparto = null;
+      const m = mazoEn();
+      pintar();
+      volar({ de: m, a: caja(ocultar('.arriba')), carta: vista.partida.mesa, alLlegar: mostrar });
+    },
+  });
+}
+
+// La carta de verdad se esconde mientras vuela su copia.
+function ocultar(s) {
+  const el = document.querySelector(s);
+  if (el && !quieto()) el.style.visibility = 'hidden';
+  return el;
+}
+const mostrar = () => { const el = document.querySelector('.arriba'); if (el) el.style.visibility = ''; };
+
+// Compara la mesa de antes con la de ahora y anima lo que ha pasado.
+function animarCambios(antes, origen) {
+  const p = vista.partida;
+  if (p.mesa.id !== antes.mesa.id) {
+    volar({ de: origen ?? caja(sitio(antes.turno)), a: caja(ocultar('.arriba')), carta: p.mesa, ms: 380, giro: origen ? 12 : 160, alLlegar: mostrar });
+  }
+  for (const id of p.orden) {
+    const jugada = p.mesa.id !== antes.mesa.id && id === antes.turno ? 1 : 0;
+    const nuevas = p.cuantas[id] - antes.cuantas[id] + jugada;
+    if (id === vista.yo) {
+      const tenia = new Set(antes.mano.map((c) => c.id));
+      const m = mazoEn();
+      p.mano.filter((c) => !tenia.has(c.id)).forEach((c, k) => {
+        const el = document.querySelector(`.mano [data-carta="${c.id}"]`);
+        if (!el || !m || quieto()) return;
+        const d = caja(el);
+        el.animate([
+          { transform: `translate(${m.x - d.x}px, ${m.y - d.y}px) rotateY(180deg) scale(1.2)`, opacity: 0 },
+          { opacity: 1, offset: 0.2 },
+          { transform: getComputedStyle(el).transform },
+        ], { duration: 480, delay: k * 130, easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' });
+      });
+    } else {
+      for (let k = 0; k < Math.min(nuevas, 8); k++) volar({ de: mazoEn(), a: caja(sitio(id)), espera: 120 + k * 110 });
+    }
+    if (p.avisos[id] && !antes.avisos[id]) cartel('¡Última!');
+  }
+  if (/ pilla a /.test(p.suceso) && p.suceso !== antes.suceso) cartel('¡Pillado!', 'rojo');
+  if (p.ganador && !antes.ganador) { lluvia(); cartel(p.ganador === vista.yo ? '¡Has ganado!' : '¡Se acabó!'); }
+}
+
 function alVer(v) {
+  const antes = vista;
+  const jugada = v.partida && document.querySelector(`.mano [data-carta="${v.partida.mesa.id}"]`);
+  const origen = jugada ? caja(jugada) : null;
   vista = v;
   finTurno = v.quedan ? Date.now() + v.quedan : 0;
   if (dialogo.open && v.partida?.turno !== v.yo) dialogo.close();
+  if (reparto && (!v.partida || v.ronda !== reparto.ronda || v.partida.jugada > 0)) { reparto = null; limpiar(); }
+  if (v.partida && v.reparto > 1500 && antes?.ronda !== v.ronda) return empezarReparto(v);
   pintar();
+  if (v.partida && antes?.partida && antes.ronda === v.ronda && !reparto) animarCambios(antes.partida, origen);
 }
 function alEstado(e) {
   if (e === estado) return;
@@ -232,7 +290,7 @@ function alEstado(e) {
   if (vista) pintar();
 }
 function volverAlMenu() {
-  sesion = null; vista = null; codigo = ''; estado = ''; mesaAnterior = null;
+  sesion = null; vista = null; codigo = ''; estado = ''; reparto = null; limpiar();
   if (dialogo.open) dialogo.close();
   history.replaceState(null, '', location.pathname + location.search);
   pintar();
@@ -260,8 +318,8 @@ async function compartir() {
 
 function elegirColor(id) {
   dialogo.innerHTML = `<h2 id="t-colores">¿A qué color cambias?</h2><div class="elige">${COLORES.map((c) =>
-    `<button class="${c}" data-color="${c}">${forma(c, 26)}${COLOR[c]}</button>`).join('')}</div>
-    <button class="boton claro" data-color="">Mejor no</button>`;
+    `<button class="${c}" data-color="${c}">${joya(c, 44)}${COLOR[c]}</button>`).join('')}</div>
+    <button class="boton" data-color="">Mejor no</button>`;
   dialogo.onclick = (e) => {
     const b = e.target.closest('[data-color]');
     if (!b) return;

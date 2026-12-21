@@ -9,7 +9,7 @@ const c = (id, color, valor) => ({ id, color, valor });
 function mesa(n, manoA, extra = {}) {
   const ids = ['a', 'b', 'c'].slice(0, n);
   const p = nuevaPartida(ids);
-  Object.assign(p, { turno: 0, mesa: [c(900, 'mar', '5')], color: 'mar', ...extra });
+  Object.assign(p, { turno: 0, mesa: [c(900, 'zafiro', '5')], color: 'zafiro', ...extra });
   p.manos.a = manoA;
   return p;
 }
@@ -36,7 +36,7 @@ test('miles de partidas entre bots terminan y no pierden cartas', () => {
 });
 
 test('no se puede jugar fuera de turno ni una carta que no encaja', () => {
-  const p = mesa(3, [c(1, 'oliva', '3'), c(2, 'mar', '1')]);
+  const p = mesa(3, [c(1, 'esmeralda', '3'), c(2, 'zafiro', '1')]);
   assert.equal(actuar(p, 'b', { tipo: 'robar' }), false);
   assert.equal(actuar(p, 'a', { tipo: 'jugar', carta: 1 }), false);
   assert.equal(actuar(p, 'a', { tipo: 'jugar', carta: 2 }), true);
@@ -44,32 +44,32 @@ test('no se puede jugar fuera de turno ni una carta que no encaja', () => {
 });
 
 test('salta, gira y +2', () => {
-  let p = mesa(3, [c(1, 'mar', 'salta'), c(2, 'mar', '1'), c(3, 'mar', '1')]);
+  let p = mesa(3, [c(1, 'zafiro', 'salta'), c(2, 'zafiro', '1'), c(3, 'zafiro', '1')]);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(jugadorActual(p), 'c');
-  p = mesa(3, [c(1, 'mar', 'gira'), c(2, 'mar', '1'), c(3, 'mar', '1')]);
+  p = mesa(3, [c(1, 'zafiro', 'gira'), c(2, 'zafiro', '1'), c(3, 'zafiro', '1')]);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(jugadorActual(p), 'c');
-  p = mesa(2, [c(1, 'mar', 'gira'), c(2, 'mar', '1'), c(3, 'mar', '1')]);
+  p = mesa(2, [c(1, 'zafiro', 'gira'), c(2, 'zafiro', '1'), c(3, 'zafiro', '1')]);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(jugadorActual(p), 'a');
-  p = mesa(3, [c(1, 'mar', '+2'), c(2, 'mar', '1'), c(3, 'mar', '1')]);
+  p = mesa(3, [c(1, 'zafiro', '+2'), c(2, 'zafiro', '1'), c(3, 'zafiro', '1')]);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(p.manos.b.length, 9);
   assert.equal(jugadorActual(p), 'c');
 });
 
 test('el comodín exige elegir color', () => {
-  const p = mesa(2, [c(1, null, 'color'), c(2, 'mar', '1'), c(3, 'mar', '1')]);
+  const p = mesa(2, [c(1, null, 'color'), c(2, 'zafiro', '1'), c(3, 'zafiro', '1')]);
   assert.equal(actuar(p, 'a', { tipo: 'jugar', carta: 1 }), false);
-  assert.equal(actuar(p, 'a', { tipo: 'jugar', carta: 1, color: 'oliva' }), true);
-  assert.equal(p.color, 'oliva');
+  assert.equal(actuar(p, 'a', { tipo: 'jugar', carta: 1, color: 'esmeralda' }), true);
+  assert.equal(p.color, 'esmeralda');
 });
 
 test('acumular suma los +2 y los paga quien no puede responder', () => {
-  const p = mesa(3, [c(1, 'mar', '+2'), c(2, 'mar', '1'), c(3, 'mar', '1')], { acumular: true });
-  p.manos.b = [c(4, 'oliva', '+2'), c(5, 'mar', '9'), c(6, 'mar', '9')];
-  p.manos.c = [c(7, 'oliva', '9')];
+  const p = mesa(3, [c(1, 'zafiro', '+2'), c(2, 'zafiro', '1'), c(3, 'zafiro', '1')], { acumular: true });
+  p.manos.b = [c(4, 'esmeralda', '+2'), c(5, 'zafiro', '9'), c(6, 'zafiro', '9')];
+  p.manos.c = [c(7, 'esmeralda', '9')];
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(actuar(p, 'b', { tipo: 'jugar', carta: 5 }), false);
   actuar(p, 'b', { tipo: 'jugar', carta: 4 });
@@ -80,12 +80,12 @@ test('acumular suma los +2 y los paga quien no puede responder', () => {
 });
 
 test('si no avisas, te pillan; si avisas, no', () => {
-  let p = mesa(2, [c(1, 'mar', '1'), c(2, 'mar', '2')]);
+  let p = mesa(2, [c(1, 'zafiro', '1'), c(2, 'zafiro', '2')]);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(p.pillable, 'a');
   assert.ok(actuar(p, 'b', { tipo: 'pillar' }));
   assert.equal(p.manos.a.length, 3);
-  p = mesa(2, [c(1, 'mar', '1'), c(2, 'mar', '2')]);
+  p = mesa(2, [c(1, 'zafiro', '1'), c(2, 'zafiro', '2')]);
   assert.ok(actuar(p, 'a', { tipo: 'ultima' }));
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
   assert.equal(actuar(p, 'b', { tipo: 'pillar' }), false);

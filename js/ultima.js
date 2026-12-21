@@ -1,6 +1,6 @@
 // Reglas de «La Última». Sin pantalla ni red: solo el estado de la partida.
 
-export const COLORES = ['tomate', 'limon', 'oliva', 'mar'];
+export const COLORES = ['rubi', 'oro', 'esmeralda', 'zafiro'];
 export const CARTAS_INICIALES = 7;
 
 export function crearBaraja() {
@@ -101,7 +101,7 @@ function robarCartas(p, id, cuantas, azar) {
   return robadas;
 }
 
-const NOMBRE_COLOR = { tomate: 'tomate', limon: 'limón', oliva: 'oliva', mar: 'mar' };
+const NOMBRE_COLOR = { rubi: 'rubí', oro: 'oro', esmeralda: 'esmeralda', zafiro: 'zafiro' };
 
 // Aplica una acción. Devuelve true si era válida; si no, no cambia nada.
 export function actuar(p, id, accion, nombre = (x) => x, azar = Math.random) {

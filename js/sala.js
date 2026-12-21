@@ -6,6 +6,7 @@ import { sacarNombre } from './bots.js';
 export const MAX_JUGADORES = 8;
 const TIEMPO_TURNO = 60000;
 const TIEMPO_AUSENTE = 6000;
+const REPARTO = 4000; // lo que tarda en verse el reparto; nadie juega mientras tanto
 
 export const limpiarNombre = (n) => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
@@ -13,14 +14,14 @@ export class Sala {
   constructor({ codigo, juego = 'ultima', alCambiar = () => {}, ritmo = 1 }) {
     Object.assign(this, {
       codigo, juego, alCambiar, ritmo,
-      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1,
+      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0,
     });
     this.relojes = [];
   }
 
   guardar() {
-    const { codigo, juego, jugadores, anfitrion, acumular, partida, serie } = this;
-    return { codigo, juego, jugadores, anfitrion, acumular, partida, serie };
+    const { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda } = this;
+    return { codigo, juego, jugadores, anfitrion, acumular, partida, serie, ronda };
   }
 
   static recuperar(datos, opciones) {
@@ -90,6 +91,11 @@ export class Sala {
         if (!manda || (this.partida && !this.partida.ganador)) return;
         if (this.jugadores.length < 2) return;
         this.partida = nuevaPartida(this.jugadores.map((j) => j.id), { acumular: this.acumular });
+        this.ronda++;
+        this.listo = Date.now() + REPARTO * this.ritmo;
+        this.limite = 0;
+        this.jugadaVista = null;
+        this.dadoTirado = null;
         break;
       case 'sala':
         if (!manda || !this.partida) return;
@@ -97,7 +103,7 @@ export class Sala {
         this.jugadores = this.jugadores.filter((j) => j.presente);
         break;
       default:
-        if (!this.partida || !this.aplicar(id, a)) return;
+        if (!this.partida || Date.now() < this.listo || !this.aplicar(id, a)) return;
     }
     this.cambio();
   }
@@ -128,7 +134,8 @@ export class Sala {
     const p = this.partida;
     if (!p || p.ganador) { this.limite = 0; this.jugadaVista = null; return; }
 
-    const luego = (ms, f) => this.relojes.push(setTimeout(f, ms * this.ritmo));
+    const reparto = Math.max(0, this.listo - Date.now());
+    const luego = (ms, f) => this.relojes.push(setTimeout(f, reparto + ms * this.ritmo));
     const id = jugadorActual(p);
     const j = this.jugadores.find((x) => x.id === id);
     const clave = `${p.jugada}:${p.robada}`;
@@ -145,9 +152,9 @@ export class Sala {
     } else {
       // El límite se conserva si solo ha cambiado otra cosa (un aviso, alguien que entra).
       const tope = j.presente ? TIEMPO_TURNO : TIEMPO_AUSENTE;
-      if (this.jugadaVista !== clave || !this.limite) this.limite = Date.now() + tope;
-      else this.limite = Math.min(this.limite, Date.now() + tope);
-      const quedan = Math.max(0, this.limite - Date.now());
+      if (this.jugadaVista !== clave || !this.limite) this.limite = Date.now() + reparto + tope;
+      else this.limite = Math.min(this.limite, Date.now() + reparto + tope);
+      const quedan = Math.max(0, this.limite - Date.now() - reparto);
       luego(quedan, () => {
         const a = j.presente
           ? { tipo: p.robada !== null ? 'pasar' : 'robar' }
@@ -179,6 +186,8 @@ export class Sala {
       acumular: this.acumular,
       jugadores: this.jugadores.map(({ id: i, nombre, bot, presente, victorias }) =>
         ({ id: i, nombre, bot, presente, victorias })),
+      ronda: this.ronda,
+      reparto: Math.max(0, this.listo - Date.now()),
       quedan: this.limite ? Math.max(0, this.limite - Date.now()) : 0,
       partida: this.partida && vistaPartida(this.partida, id),
     };

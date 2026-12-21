@@ -5,18 +5,24 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: Limelight;
+  src: url(../vendor/limelight.woff2) format('woff2');
+  font-display: swap;
+}
+
 :root {
-  --mantel: #1d4e89;
-  --mantel-hondo: #173f70;
-  --tinta: #14233a;
-  --suave: #52627a;
-  --papel: #fff;
-  --raya: #d5deea;
-  --tomate: #cf3a2b;
-  --limon: #f2bd1d;
-  --oliva: #4f7a28;
-  --mar: #1b7fb8;
-  --radio: 14px;
+  --negro: #0f1013;
+  --panel: #17181cf2;
+  --marfil: #f7efdd;
+  --suave: #c5bba4;
+  --oro: #e6b445;
+  --oro-claro: #ffe19a;
+  --filo: #8d6b2a;
+  --tinta: #21180a;
+  --rubi: #b3173c;
+  --terciopelo: #0b4f3a;
+  --radio: 6px;
 }
 
 * { box-sizing: border-box; }
@@ -25,19 +31,16 @@ body {
   margin: 0;
   min-height: 100dvh;
   font: 500 17px/1.4 Gabarito, system-ui, sans-serif;
-  color: var(--tinta);
-  /* mantel de cuadros */
-  background-color: var(--mantel);
-  background-image:
-    linear-gradient(90deg, rgb(255 255 255 / .07) 50%, transparent 50%),
-    linear-gradient(rgb(255 255 255 / .07) 50%, transparent 50%);
-  background-size: 56px 56px;
+  color: var(--marfil);
+  background: var(--negro);
 }
+/* mármol negro con vetas de oro */
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: url(../img/marmol.webp) center / cover; }
 h1, h2, p { margin: 0; text-wrap: balance; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: not-allowed; opacity: .5; }
-:focus-visible { outline: 3px solid var(--limon); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 #app { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -46,195 +49,190 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .boton {
   min-height: 48px;
   padding: 10px 20px;
-  border: 0;
-  border-radius: 12px;
+  border: 1px solid var(--filo);
+  border-radius: var(--radio);
   font-weight: 700;
-  background: var(--tinta);
-  color: #fff;
+  background: #26272d;
+  color: var(--marfil);
 }
-.boton:hover:not(:disabled) { background: #263b5c; }
-.boton.claro { background: #e8eef6; color: var(--tinta); }
-.boton.claro:hover:not(:disabled) { background: #d8e2ef; }
-.boton.limon { background: var(--limon); color: var(--tinta); }
-.boton.limon:hover:not(:disabled) { background: #ffd047; }
+.boton:hover:not(:disabled) { background: #34353d; }
+.boton.oro { background: linear-gradient(#ffe19a, #e0a93a 55%, #c98e25); color: var(--tinta); border-color: #ffe9b5; }
+.boton.oro:hover:not(:disabled) { background: linear-gradient(#fff0c4, #edbb50 55%, #d79c30); }
 .campo {
   width: 100%;
   min-height: 52px;
   padding: 10px 14px;
-  border: 2px solid #9fb0c6;
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--oro);
+  border-radius: var(--radio);
+  background: #0a0b0d;
   font-size: 19px;
 }
-.campo:focus { border-color: var(--mantel); }
 .codigo { text-transform: uppercase; letter-spacing: .15em; font-weight: 700; }
 label { font-weight: 700; }
 
 .pagina { width: min(100%, 640px); margin: 0 auto; padding: 28px 18px 48px; display: grid; gap: 22px; }
 .pagina.centro { margin: auto; width: min(100%, 440px); }
-.marca { color: #fff; }
-.marca h1 { font-size: clamp(46px, 14vw, 72px); font-weight: 900; line-height: .95; letter-spacing: -.02em; }
-.marca p { margin-top: 10px; font-size: 19px; color: #dbe7f5; }
-.hoja { background: var(--papel); border-radius: var(--radio); padding: 20px; display: grid; gap: 14px; }
+.marca h1 { font: 400 clamp(46px, 14.5vw, 74px)/1 Limelight, serif; color: var(--oro); }
+.marca p { margin-top: 10px; font-size: 19px; }
+/* marco doble, como el de las cartas */
+.hoja { background: var(--panel); border: 1px solid var(--oro); outline: 1px solid var(--filo); outline-offset: -6px; border-radius: var(--radio); padding: 24px 22px; display: grid; gap: 14px; }
 .hoja h2 { font-size: 21px; font-weight: 800; line-height: 1.2; }
 .fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .fila > .crece { flex: 1 1 150px; min-width: 0; }
 .nota { color: var(--suave); font-size: 15.5px; }
-.saludo { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #fff; }
-.saludo h1 { font-size: 30px; font-weight: 900; overflow-wrap: anywhere; line-height: 1.1; }
-.enlace { background: none; border: 0; padding: 10px 6px; color: #fff; text-decoration: underline; text-underline-offset: 3px; flex: none; }
+.saludo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.saludo h1 { font: 400 clamp(25px, 7.4vw, 34px)/1.1 Limelight, serif; color: var(--oro); overflow-wrap: anywhere; }
+.enlace { background: none; border: 0; padding: 10px 6px; color: var(--marfil); text-decoration: underline; text-decoration-color: var(--oro); text-underline-offset: 4px; flex: none; }
 
 /* --- Menú de juegos --- */
-.juego { display: grid; grid-template-columns: 116px 1fr; gap: 18px; align-items: center; }
-.juego .muestra { position: relative; height: 128px; }
-.juego .muestra .carta { position: absolute; top: 16px; left: 24px; }
-.juego .muestra .carta:nth-child(1) { transform: rotate(-16deg) translateX(-18px); }
-.juego .muestra .carta:nth-child(3) { transform: rotate(16deg) translateX(18px); }
+.juego { grid-template-columns: 122px 1fr; gap: 20px; align-items: center; }
+.juego .muestra { position: relative; height: 136px; }
+.juego .muestra .carta { position: absolute; top: 14px; left: 26px; width: 72px; transition: transform .3s; }
+.juego .muestra .carta:nth-child(1) { transform: rotate(-16deg) translateX(-20px); }
+.juego .muestra .carta:nth-child(3) { transform: rotate(16deg) translateX(20px); }
+.juego:hover .carta:nth-child(1) { transform: rotate(-24deg) translateX(-26px); }
+.juego:hover .carta:nth-child(3) { transform: rotate(24deg) translateX(26px); }
 .juego .texto { display: grid; gap: 8px; justify-items: start; }
-.juego h2 { font-size: 26px; }
-.pronto { color: #dbe7f5; display: grid; gap: 4px; padding: 0 4px; }
-.pronto strong { color: #fff; }
+.juego h2 { font: 400 28px/1.1 Limelight, serif; color: var(--oro); }
+.pronto { color: var(--suave); display: grid; gap: 4px; padding: 0 4px; }
+.pronto strong { color: var(--marfil); }
 
 /* --- Sala de espera --- */
-.gran-codigo { font-size: clamp(40px, 13vw, 60px); font-weight: 900; letter-spacing: .1em; line-height: 1; }
+.gran-codigo { font: 400 clamp(38px, 12.5vw, 60px)/1 Limelight, serif; letter-spacing: .08em; color: var(--oro-claro); }
 .lista { list-style: none; margin: 0; padding: 0; }
-.lista li { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid var(--raya); }
+.lista li { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #40392a; }
 .lista li:first-child { border-top: 0; }
 .lista .quien { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .lista .nota { font-weight: 500; }
-.quitar { border: 0; background: none; color: #a92a1d; min-height: 44px; padding: 0 8px; text-decoration: underline; text-underline-offset: 3px; }
+.quitar { border: 0; background: none; color: #ff9aa9; min-height: 44px; padding: 0 8px; text-decoration: underline; text-underline-offset: 3px; }
 .casilla { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; cursor: pointer; }
-.casilla input { width: 24px; height: 24px; margin: 1px 0 0; flex: none; accent-color: var(--mantel); }
+.casilla input { width: 24px; height: 24px; margin: 1px 0 0; flex: none; accent-color: var(--oro); }
 .casilla strong { display: block; }
 
 /* --- Cartas --- */
 .carta {
-  --c: var(--tinta);
   position: relative;
+  display: block;
   width: 68px;
-  height: 98px;
+  aspect-ratio: 100 / 144;
   flex: none;
   padding: 0;
-  border: 4px solid #fff;
-  border-radius: 11px;
-  background: var(--c);
-  color: #fff;
-  box-shadow: 0 1px 4px rgb(8 20 40 / .4);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-weight: 900;
-  line-height: 1;
+  border: 0;
+  border-radius: 7% / 5%;
+  background: none;
+  box-shadow: 0 2px 7px rgb(0 0 0 / .6), 0 0 0 1px #f1cf7a;
+  overflow: hidden;
 }
-.carta .valor { font-size: 38px; }
-.carta svg { display: block; }
-.carta.tomate { --c: var(--tomate); }
-.carta.limon { --c: var(--limon); color: var(--tinta); }
-.carta.oliva { --c: var(--oliva); }
-.carta.mar { --c: var(--mar); }
-.carta .cuatro { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.carta .cuatro i { width: 14px; height: 14px; border-radius: 4px; background: var(--p); }
-.carta.dorso { background: repeating-linear-gradient(45deg, var(--tomate) 0 7px, #e6604f 7px 14px); }
+.dibujo { display: block; width: 100%; height: 100%; font-family: Limelight, serif; }
 
 /* --- Mesa --- */
 .mesa { flex: 1; display: flex; flex-direction: column; width: min(100%, 980px); margin: 0 auto; }
-.barra { display: flex; align-items: center; justify-content: space-between; padding: 4px 14px; color: #fff; }
+.barra { display: flex; align-items: center; justify-content: space-between; padding: 4px 14px; }
+.barra strong { color: var(--oro-claro); letter-spacing: .06em; }
 .rivales { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 4px 12px; list-style: none; margin: 0; }
 .rival {
-  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 9px;
+  gap: 0 10px;
   align-items: center;
-  width: 164px;
+  width: 168px;
   padding: 7px 10px;
-  border-radius: 12px;
-  background: var(--mantel-hondo);
-  color: #fff;
-  border: 3px solid transparent;
+  border-radius: var(--radio);
+  background: var(--panel);
+  border: 1px solid var(--filo);
 }
-.rival.turno { border-color: var(--limon); }
-.rival .cuantas {
-  grid-row: span 2;
-  width: 30px; height: 42px;
-  border: 2px solid #fff; border-radius: 6px;
-  background: var(--tomate);
-  display: grid; place-items: center;
-  font-weight: 900; font-size: 18px;
-}
+.rival.turno { border-color: var(--oro-claro); box-shadow: 0 0 0 2px var(--oro), 0 0 18px rgb(230 180 69 / .45); }
+.rival .cuantas { grid-row: span 2; position: relative; width: 32px; height: 46px; border-radius: 3px; overflow: hidden; }
+.rival .cuantas b { position: absolute; inset: 0; margin: auto; width: 26px; height: 25px; display: grid; place-items: center; background: var(--negro); border-radius: 4px; color: var(--oro-claro); font-weight: 900; font-size: 18px; }
 .rival .nombre { font-weight: 700; font-size: 15.5px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rival .estado { font-size: 13.5px; color: #c9d9ec; line-height: 1.2; }
-.rival.avisa .cuantas { background: var(--limon); color: var(--tinta); }
-.rival.ausente { opacity: .65; }
+.rival .estado { font-size: 13.5px; color: var(--suave); line-height: 1.2; }
+.rival.avisa .cuantas b { background: var(--oro); color: var(--tinta); }
+.rival.ausente { opacity: .6; }
 
-.centro-mesa { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 14px; }
-.montones { display: flex; align-items: center; gap: 22px; }
-.montones .carta { width: 92px; height: 132px; border-width: 5px; border-radius: 14px; }
-.montones .carta .valor { font-size: 54px; }
-.montones .carta .cuatro i { width: 20px; height: 20px; }
-button.dorso:hover:not(:disabled) { filter: brightness(1.12); }
+/* tapete de terciopelo con canto dorado */
+.centro-mesa {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  margin: 12px; padding: 16px 14px;
+  border-radius: 90px;
+  background: radial-gradient(ellipse at 50% 40%, #13705290, transparent 70%), var(--terciopelo);
+  border: 5px solid #c2912f;
+  outline: 1px solid var(--oro-claro);
+  box-shadow: inset 0 0 0 7px #083526, inset 0 0 0 8px var(--filo), inset 0 6px 46px rgb(0 0 0 / .55), 0 8px 26px rgb(0 0 0 / .6);
+}
+.montones { display: flex; align-items: center; gap: 20px; }
+.montones .carta { width: 94px; }
+.montones .hueco { box-shadow: none; border: 1px dashed #c99a3f; }
+button.dorso:hover:not(:disabled) { filter: brightness(1.2); }
 button.dorso:disabled { opacity: 1; }
-.dorso .robar { background: var(--tinta); padding: 6px 9px; border-radius: 8px; font-size: 17px; font-weight: 800; }
-.cae { animation: cae .28s cubic-bezier(.2, .8, .3, 1); }
-@keyframes cae { from { transform: translateY(-34px) rotate(-9deg); opacity: .2; } }
-.palo { display: grid; justify-items: center; gap: 5px; color: #fff; font-weight: 700; font-size: 15px; width: 74px; }
-.palo .ficha { width: 50px; height: 50px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; color: #fff; background: var(--c); }
-.palo.tomate { --c: var(--tomate); } .palo.limon { --c: var(--limon); } .palo.oliva { --c: var(--oliva); } .palo.mar { --c: var(--mar); }
-.palo.limon .ficha { color: var(--tinta); }
-.suceso { color: #fff; text-align: center; font-size: 18px; font-weight: 700; min-height: 1.4em; }
+.montones .dorso { box-shadow: 0 0 0 1px #f1cf7a, 3px 3px 0 #0d1a15, 3px 3px 0 1px #a57c30, 6px 6px 0 #0d1a15, 6px 6px 0 1px #a57c30, 9px 11px 16px rgb(0 0 0 / .5); }
+.dorso .robar { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: linear-gradient(#ffe19a, #d79c30); color: var(--tinta); padding: 6px 11px; border-radius: 5px; font-weight: 800; white-space: nowrap; }
+.palo { display: grid; justify-items: center; gap: 5px; font-weight: 700; font-size: 15px; width: 78px; }
+.suceso { text-align: center; font-size: 18px; font-weight: 700; min-height: 1.4em; }
 
-.mio { position: sticky; bottom: 0; background: var(--mantel-hondo); padding: 12px 12px max(14px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; border-top: 4px solid transparent; }
-.mio.turno { border-color: var(--limon); }
-.mio .orden { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: #fff; min-height: 48px; }
+.mio { position: sticky; bottom: 0; background: var(--panel); padding: 10px 12px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--filo); }
+.mio.turno { border-color: var(--oro-claro); box-shadow: 0 -2px 0 var(--oro), 0 -8px 26px rgb(230 180 69 / .3); }
+.mio .orden { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
 .mio .orden p { font-weight: 800; font-size: 19px; }
-.mio .orden .nota { color: #c9d9ec; font-weight: 500; }
-.mano { display: flex; flex-wrap: wrap; justify-content: safe center; gap: 7px; padding: 12px 2px 4px; max-height: 37dvh; overflow-y: auto; }
+.mio .orden .nota { font-weight: 500; }
+.mano { display: flex; flex-wrap: wrap; justify-content: safe center; gap: 8px; padding: 14px 3px 5px; max-height: 38dvh; overflow-y: auto; }
 .mano .carta { transition: transform .12s; }
 .mano .carta:disabled { opacity: 1; }
+.mano .falta { visibility: hidden; }
 .mano.toca .carta:disabled { filter: brightness(.55) saturate(.7); }
 .mano .carta:not(:disabled) { transform: translateY(-7px); }
-.mano .carta:not(:disabled):hover { transform: translateY(-11px); }
+.mano .carta:not(:disabled):hover { transform: translateY(-12px) rotate(-2deg); }
+.pillar { background: var(--rubi); border-color: #ff9aa9; }
+.pillar:hover:not(:disabled) { background: #cf2a50; }
 
-.pillar { background: var(--tomate); }
-.pillar:hover:not(:disabled) { background: #e04c3c; }
+/* --- Capa de animaciones --- */
+#capa { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; perspective: 900px; }
+.vuela { position: absolute; left: 0; top: 0; will-change: transform; }
+.cartel { position: absolute; z-index: 1; left: 50%; top: 44%; padding: 8px 26px 10px; font: 400 clamp(36px, 11vw, 68px)/1.1 Limelight, serif; white-space: nowrap; color: var(--tinta); background: linear-gradient(#ffe9b5, #e0a93a); border: 3px solid var(--tinta); outline: 2px solid var(--oro); }
+.cartel.rojo { background: var(--rubi); color: #fff6e4; }
+.billete, .moneda { position: absolute; top: 0; }
+.billete { width: 58px; height: 28px; border: 2px solid #d9efd9; border-radius: 3px; background: radial-gradient(circle, #d9efd9 0 7px, transparent 8px), #3b8f5e; }
+.moneda { width: 26px; height: 26px; border-radius: 50%; background: #f2c14e; border: 3px double #8a5a0c; }
 
 /* --- Diálogos y avisos --- */
-dialog { border: 0; border-radius: 18px; padding: 22px; width: min(92vw, 380px); color: var(--tinta); }
-dialog::backdrop { background: rgb(8 20 40 / .6); }
+dialog { border: 1px solid var(--oro); outline: 1px solid var(--filo); outline-offset: -6px; border-radius: var(--radio); padding: 26px 22px; width: min(92vw, 380px); color: var(--marfil); background: #17181c; }
+dialog::backdrop { background: rgb(0 0 0 / .7); }
 dialog h2 { font-size: 22px; font-weight: 800; margin-bottom: 14px; }
 .elige { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-.elige button { min-height: 78px; border: 0; border-radius: 14px; background: var(--c); color: #fff; font-weight: 800; font-size: 19px; display: grid; place-items: center; align-content: center; gap: 6px; }
-.elige .tomate { --c: var(--tomate); } .elige .limon { --c: var(--limon); color: var(--tinta); } .elige .oliva { --c: var(--oliva); } .elige .mar { --c: var(--mar); }
+.elige button { min-height: 96px; border: 1px solid #f1cf7a; border-radius: var(--radio); background: var(--c); color: #fff6e4; font-weight: 800; font-size: 18px; display: grid; place-items: center; align-content: center; gap: 6px; }
+.elige button:hover { filter: brightness(1.15); }
+.elige .rubi { --c: #7d0d2b; } .elige .oro { --c: #d99f35; color: var(--tinta); } .elige .esmeralda { --c: #075c40; } .elige .zafiro { --c: #1a368f; }
 dialog .boton { width: 100%; }
-#aviso { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--tinta); color: #fff; padding: 11px 18px; border-radius: 12px; font-weight: 700; max-width: 92vw; width: max-content; z-index: 5; }
+#aviso { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--marfil); color: var(--tinta); padding: 11px 18px; border-radius: var(--radio); font-weight: 700; max-width: 92vw; width: max-content; z-index: 5; }
 #aviso:empty { display: none; }
 
 @media (min-width: 760px) {
-  .mano .carta { width: 80px; height: 116px; }
-  .mano .carta .valor { font-size: 46px; }
-  .centro-mesa { gap: 20px; }
+  .mano .carta { width: 84px; }
+  .centro-mesa { gap: 20px; border-radius: 160px; }
+  .montones { gap: 30px; }
+  .montones .carta { width: 112px; }
 }
 @media (max-width: 400px) {
   .rival { width: calc(50% - 4px); }
-  .montones { gap: 14px; }
 }
 @media (max-width: 560px) {
   /* mesa llena en el móvil: rivales compactos para que quepa la mano */
   .rivales.muchos { gap: 5px; padding: 2px 8px; }
-  .muchos .rival { width: calc((100% - 10px) / 3); padding: 4px 5px; gap: 0 6px; grid-template-columns: auto minmax(0, 1fr); }
-  .muchos .rival .cuantas { grid-row: auto; width: 24px; height: 32px; font-size: 15px; }
+  .muchos .rival { width: calc((100% - 10px) / 3); padding: 4px 5px; gap: 0 6px; }
+  .muchos .rival .cuantas { grid-row: auto; width: 24px; height: 34px; }
+  .muchos .rival .cuantas b { width: 20px; height: 20px; font-size: 15px; }
   .muchos .rival .nombre { font-size: 13px; }
   .muchos .rival .estado { display: none; }
 }
 @media (max-height: 700px) and (max-width: 560px) {
-  .centro-mesa { gap: 6px; padding: 8px; }
-  .montones .carta { width: 72px; height: 102px; }
-  .montones .carta .valor { font-size: 42px; }
-  .mano .carta { width: 58px; height: 84px; }
-  .mano .carta .valor { font-size: 32px; }
-  .mio { padding-top: 6px; }
+  .centro-mesa { gap: 4px; padding: 10px; margin: 8px; }
+  .montones .carta { width: 66px; }
+  .mano .carta { width: 58px; }
+  .mio { padding-top: 4px; }
+}
+@media (max-height: 600px) and (min-width: 561px) {
+  .centro-mesa { padding: 8px; gap: 4px; }
+  .montones .carta { width: 62px; }
+  .mano .carta { width: 58px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
