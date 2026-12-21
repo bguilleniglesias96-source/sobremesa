@@ -50,8 +50,8 @@ export function nuevaPartida(jugadores, { acumular = false } = {}, azar = Math.r
     acumular,
     pendiente: 0, // cartas acumuladas por +2 / +4
     robada: null, // id de la carta que acaba de robar quien tiene el turno
-    avisos: {}, // quién ha dicho «¡Última!»
-    pillable: null, // quién se ha quedado con una carta sin avisar
+    avisos: {}, // quién ha dicho «¡Uno!»
+    sinAvisar: {}, // quién se ha quedado con una carta y aún no lo ha dicho
     ganador: null,
     suceso: 'Empieza la partida',
     jugada: 0,
@@ -96,33 +96,33 @@ function robarCartas(p, id, cuantas, azar) {
     p.manos[id].push(p.mazo.pop());
     robadas++;
   }
-  if (robadas) delete p.avisos[id];
-  if (p.pillable === id && p.manos[id].length > 1) p.pillable = null;
+  if (robadas) {
+    delete p.avisos[id];
+    delete p.sinAvisar[id];
+  }
   return robadas;
 }
 
 const NOMBRE_COLOR = { rubi: 'rubí', oro: 'oro', esmeralda: 'esmeralda', zafiro: 'zafiro' };
 
+// A quien no dice «¡Uno!» a tiempo le caen dos cartas.
+export function multar(p, id, nombre = (x) => x, azar = Math.random) {
+  if (p.ganador || !p.sinAvisar[id]) return false;
+  robarCartas(p, id, 2, azar);
+  delete p.sinAvisar[id];
+  p.suceso = `${nombre(id)} no dice «¡Uno!» y roba 2`;
+  return true;
+}
+
 // Aplica una acción. Devuelve true si era válida; si no, no cambia nada.
 export function actuar(p, id, accion, nombre = (x) => x, azar = Math.random) {
   if (p.ganador || !p.manos[id] || !accion) return false;
 
-  if (accion.tipo === 'ultima') {
-    const n = p.manos[id].length;
-    const aTiempo = n === 1 || (n === 2 && jugadorActual(p) === id);
-    if (!aTiempo || p.avisos[id]) return false;
+  if (accion.tipo === 'uno') {
+    if (!p.sinAvisar[id]) return false;
+    delete p.sinAvisar[id];
     p.avisos[id] = true;
-    if (p.pillable === id) p.pillable = null;
-    p.suceso = `${nombre(id)}: ¡Última!`;
-    return true;
-  }
-
-  if (accion.tipo === 'pillar') {
-    const victima = p.pillable;
-    if (!victima || victima === id) return false;
-    p.pillable = null;
-    robarCartas(p, victima, 2, azar);
-    p.suceso = `${nombre(id)} pilla a ${nombre(victima)}: roba 2`;
+    p.suceso = `${nombre(id)}: ¡Uno!`;
     return true;
   }
 
@@ -130,7 +130,6 @@ export function actuar(p, id, accion, nombre = (x) => x, azar = Math.random) {
 
   if (accion.tipo === 'robar') {
     if (p.robada !== null) return false;
-    if (p.pillable !== id) p.pillable = null;
     if (p.pendiente > 0) {
       const n = robarCartas(p, id, p.pendiente, azar);
       p.pendiente = 0;
@@ -163,7 +162,6 @@ export function actuar(p, id, accion, nombre = (x) => x, azar = Math.random) {
     mano.splice(i, 1);
     p.mesa.push(carta);
     p.color = carta.color || accion.color;
-    p.pillable = null;
     p.suceso = carta.color
       ? `${nombre(id)} juega`
       : `${nombre(id)} cambia a ${NOMBRE_COLOR[p.color]}`;
@@ -174,7 +172,7 @@ export function actuar(p, id, accion, nombre = (x) => x, azar = Math.random) {
       p.suceso = `${nombre(id)} se queda sin cartas`;
       return true;
     }
-    if (mano.length === 1 && !p.avisos[id]) p.pillable = id;
+    if (mano.length === 1 && !p.avisos[id]) p.sinAvisar[id] = true;
     if (mano.length > 1) delete p.avisos[id];
 
     const n = p.orden.length;
@@ -243,7 +241,7 @@ export function vistaPartida(p, id) {
     pendiente: p.pendiente,
     robada: jugadorActual(p) === id ? p.robada : null,
     avisos: p.avisos,
-    pillable: p.pillable,
+    sinAvisar: p.sinAvisar,
     ganador: p.ganador,
     suceso: p.suceso,
     jugada: p.jugada,

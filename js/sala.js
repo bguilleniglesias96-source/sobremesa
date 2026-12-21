@@ -1,10 +1,11 @@
 // La sala vive en el navegador del anfitrión: guarda el estado, valida cada
 // acción y manda a cada jugador solo lo que puede ver.
-import { nuevaPartida, actuar, decidirBot, jugadorActual, vistaPartida } from './ultima.js';
+import { nuevaPartida, actuar, multar, decidirBot, jugadorActual, vistaPartida } from './ultima.js';
 import { sacarNombre } from './bots.js';
 
 export const MAX_JUGADORES = 8;
-const TIEMPO_TURNO = 60000;
+export const TIEMPO_TURNO = 25000;
+export const TIEMPO_UNO = 5000;
 const TIEMPO_AUSENTE = 6000;
 const REPARTO = 4000; // lo que tarda en verse el reparto; nadie juega mientras tanto
 
@@ -14,7 +15,7 @@ export class Sala {
   constructor({ codigo, juego = 'ultima', alCambiar = () => {}, ritmo = 1 }) {
     Object.assign(this, {
       codigo, juego, alCambiar, ritmo,
-      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0,
+      jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0, uno: {},
     });
     this.relojes = [];
   }
@@ -26,6 +27,7 @@ export class Sala {
 
   static recuperar(datos, opciones) {
     const s = Object.assign(new Sala({ ...opciones, codigo: datos.codigo }), datos);
+    if (s.partida) s.partida.sinAvisar ??= {};
     s.jugadores.forEach((j) => { j.presente = j.bot || j.id === s.anfitrion; });
     s.programar();
     return s;
@@ -95,7 +97,7 @@ export class Sala {
         this.listo = Date.now() + REPARTO * this.ritmo;
         this.limite = 0;
         this.jugadaVista = null;
-        this.dadoTirado = null;
+        this.uno = {};
         break;
       case 'sala':
         if (!manda || !this.partida) return;
@@ -128,34 +130,33 @@ export class Sala {
     this.relojes = [];
   }
 
-  // Prepara lo siguiente que pasará solo: bots, ausentes y turnos agotados.
+  // Prepara lo siguiente que pasará solo: bots, ausentes, turnos agotados y avisos olvidados.
   programar() {
     this.parar();
     const p = this.partida;
-    if (!p || p.ganador) { this.limite = 0; this.jugadaVista = null; return; }
+    if (!p || p.ganador) { this.limite = 0; this.jugadaVista = null; this.uno = {}; return; }
 
-    const reparto = Math.max(0, this.listo - Date.now());
-    const luego = (ms, f) => this.relojes.push(setTimeout(f, reparto + ms * this.ritmo));
+    const ahora = Date.now();
+    const reparto = Math.max(0, this.listo - ahora);
+    const cuando = (t, f) => this.relojes.push(setTimeout(f, Math.max(0, t - ahora)));
+    this.programarUno(p, ahora, cuando);
+
     const id = jugadorActual(p);
     const j = this.jugadores.find((x) => x.id === id);
-    const clave = `${p.jugada}:${p.robada}`;
-
     if (j.bot) {
       this.limite = 0;
-      // Si alguien se ha despistado, los bots dejan tiempo para pillarlo.
-      const espera = (p.pillable ? 3000 : 1100) + Math.random() * 700;
-      luego(espera, () => {
-        if (p.manos[id].length === 2 && Math.random() < 0.85) this.aplicar(id, { tipo: 'ultima' });
+      cuando(ahora + reparto + (1300 + Math.random() * 900) * this.ritmo, () => {
         this.aplicar(id, decidirBot(p, id));
         this.cambio();
       });
     } else {
       // El límite se conserva si solo ha cambiado otra cosa (un aviso, alguien que entra).
-      const tope = j.presente ? TIEMPO_TURNO : TIEMPO_AUSENTE;
-      if (this.jugadaVista !== clave || !this.limite) this.limite = Date.now() + reparto + tope;
-      else this.limite = Math.min(this.limite, Date.now() + reparto + tope);
-      const quedan = Math.max(0, this.limite - Date.now() - reparto);
-      luego(quedan, () => {
+      const tope = ahora + reparto + (j.presente ? TIEMPO_TURNO : TIEMPO_AUSENTE) * this.ritmo;
+      if (this.jugadaVista !== p.jugada || !this.limite) this.limite = tope;
+      else if (!j.presente) this.limite = Math.min(this.limite, tope);
+      // Quien roba al final del tiempo tiene un momento para decidir.
+      if (p.robada !== null && this.robadaVista !== p.robada) this.limite = Math.max(this.limite, ahora + 8000 * this.ritmo);
+      cuando(this.limite, () => {
         const a = j.presente
           ? { tipo: p.robada !== null ? 'pasar' : 'robar' }
           : decidirBot(p, id);
@@ -163,17 +164,22 @@ export class Sala {
         this.cambio();
       });
     }
-    this.jugadaVista = clave;
+    this.jugadaVista = p.jugada;
+    this.robadaVista = p.robada;
+  }
 
-    const cazador = this.jugadores.find((x) => x.bot && x.id !== p.pillable);
-    if (p.pillable && cazador && this.dadoTirado !== p.jugada) {
-      this.dadoTirado = p.jugada;
-      this.cazara = Math.random() < 0.5;
-    }
-    if (p.pillable && cazador && this.cazara) {
-      luego(2300, () => {
-        if (this.aplicar(cazador.id, { tipo: 'pillar' })) this.cambio();
-      });
+  // Cinco segundos para decir «¡Uno!». Los bots suelen acordarse, pero no siempre.
+  programarUno(p, ahora, cuando) {
+    for (const id of Object.keys(this.uno)) if (!p.sinAvisar[id]) delete this.uno[id];
+    for (const id of Object.keys(p.sinAvisar)) {
+      const j = this.jugadores.find((x) => x.id === id);
+      this.uno[id] ??= {
+        hasta: ahora + TIEMPO_UNO * this.ritmo,
+        solo: (j.bot || !j.presente) && Math.random() < 0.85 ? ahora + (700 + Math.random() * 2300) * this.ritmo : 0,
+      };
+      const { hasta, solo } = this.uno[id];
+      if (solo) cuando(solo, () => { if (this.aplicar(id, { tipo: 'uno' })) this.cambio(); });
+      cuando(hasta, () => { if (multar(p, id, this.nombre)) this.cambio(); });
     }
   }
 
@@ -188,6 +194,7 @@ export class Sala {
         ({ id: i, nombre, bot, presente, victorias })),
       ronda: this.ronda,
       reparto: Math.max(0, this.listo - Date.now()),
+      uno: Object.fromEntries(Object.entries(this.uno).map(([i, u]) => [i, Math.max(0, u.hasta - Date.now())])),
       quedan: this.limite ? Math.max(0, this.limite - Date.now()) : 0,
       partida: this.partida && vistaPartida(this.partida, id),
     };

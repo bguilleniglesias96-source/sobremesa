@@ -23,8 +23,8 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 - Juega una carta del mismo color o valor que la de la mesa. Si no puedes, roba una; si encaja, puedes jugarla.
 - **Salta:** el siguiente pierde el turno. **Gira:** cambia el sentido; con dos jugadores, repites.
 - **+2 y +4:** el siguiente roba y pierde el turno. El anfitrión puede activar que se acumulen.
-- Pulsa **¡Última!** al quedarte con una carta. Si se te olvida, te pueden pillar antes de que juegue el siguiente: robas 2.
-- Cada turno dura 60 segundos. Si alguien se desconecta, juega un bot por él hasta que vuelva.
+- Al quedarte con una carta tienes 5 segundos para pulsar **¡UNO!** Si se te pasa, robas 2.
+- Cada turno dura 25 segundos; si se agota, robas y pasas. Si alguien se desconecta, juega un bot por él hasta que vuelva.
 
 ## Código
 

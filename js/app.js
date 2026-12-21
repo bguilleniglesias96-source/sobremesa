@@ -1,6 +1,6 @@
 // Pantallas: alta, menú de juegos, sala de espera y mesa.
 import { nuevoCodigo, limpiarCodigo, salaGuardada, serAnfitrion, serInvitado } from './red.js';
-import { limpiarNombre, MAX_JUGADORES } from './sala.js';
+import { limpiarNombre, MAX_JUGADORES, TIEMPO_TURNO, TIEMPO_UNO } from './sala.js';
 import { COLORES, CARTAS_INICIALES } from './ultima.js';
 import { COLOR, sprite, joya, dibujar, DORSO } from './cartas.js';
 import { limpiar, caja, volar, repartir, cartel, lluvia, quieto } from './animaciones.js';
@@ -26,6 +26,8 @@ let sesion = null;
 let vista = null;
 let estado = '';
 let finTurno = 0;
+let finUno = 0;
+let luzAnterior = null;
 let reparto = null; // { ronda, tiene: { jugador: cartas ya recibidas } } mientras se reparte
 let editando = false;
 
@@ -64,7 +66,7 @@ function pantallaMenu() {
     <section class="hoja juego">
       <div class="muestra" aria-hidden="true">${muestra.map((c) => carta(c)).join('')}</div>
       <div class="texto"><h2>La Última</h2>
-        <p class="nota">Quédate sin cartas antes que nadie. Y avisa cuando te quede una. De 2 a ${MAX_JUGADORES} jugadores.</p>
+        <p class="nota">Quédate sin cartas antes que nadie. Y di «¡Uno!» cuando te quede una. De 2 a ${MAX_JUGADORES} jugadores.</p>
         <button class="boton oro" data-hacer="crear">Crear partida</button></div>
     </section>
     <form class="hoja" data-form="unirse">
@@ -114,6 +116,28 @@ function pantallaSala() {
   </main>`;
 }
 
+// Sitio de cada uno en la mesa: yo abajo y los demás alrededor, en el sentido del reloj.
+// Devuelve x e y entre -1 y 1; el exponente los empuja hacia las esquinas.
+function lugar(k, total) {
+  const a = Math.PI / 2 + (2 * Math.PI * k) / total;
+  const empuja = (n) => Math.sign(n) * Math.abs(n) ** 0.6;
+  const r = (n) => Math.round(empuja(n) * 1000) / 1000;
+  return [r(Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a)), r(Math.abs(Math.sin(a)) < 1e-6 ? 0 : Math.sin(a))];
+}
+
+// Las cartas que le quedan a un rival, boca abajo y en abanico.
+function abanico(n) {
+  const ver = Math.min(n, 12);
+  const paso = Math.min(9, 42 / Math.max(ver, 1));
+  return Array.from({ length: ver }, (_, i) => {
+    const d = i - (ver - 1) / 2;
+    return `<i style="transform:translateX(${(d * paso * 0.14).toFixed(1)}px) rotate(${(d * paso).toFixed(1)}deg)"></i>`;
+  }).join('') + `<b>${n}</b>`;
+}
+const iniciales = (n) => n.split(/[\s.]+/).filter((x) => /^[\p{Lu}\p{N}]/u.test(x)).slice(0, 2).map((x) => x[0]).join('') || [...n][0].toUpperCase();
+// Retraso negativo: así la cuenta atrás sigue donde iba aunque se redibuje la mesa.
+const gastado = (fin, total) => `animation-duration:${total}ms;animation-delay:${Math.min(0, fin - Date.now() - total)}ms`;
+
 function pantallaMesa() {
   const v = vista;
   const p = v.partida;
@@ -122,16 +146,10 @@ function pantallaMesa() {
   const miTurno = p.turno === v.yo && !reparto;
   const cuantas = (id) => (reparto ? reparto.tiene[id] ?? 0 : p.cuantas[id]);
   const i = p.orden.indexOf(v.yo);
-  let rivales = [...p.orden.slice(i + 1), ...p.orden.slice(0, i)];
-  if (p.sentido < 0) rivales = rivales.reverse(); // siempre en el orden en que van a jugar
-  const estadoRival = (j) => {
-    if (p.avisos[j.id] && p.cuantas[j.id] === 1) return '¡Última!';
-    if (!j.presente) return 'Sin conexión';
-    if (reparto) return j.bot ? 'Bot' : '';
-    if (p.turno === j.id) return j.bot ? 'Pensando' : 'Le toca';
-    return j.bot ? 'Bot' : '';
-  };
-  const puedeAvisar = !p.ganador && !p.avisos[v.yo] && (p.mano.length === 1 || (p.mano.length === 2 && miTurno));
+  const rivales = [...p.orden.slice(i + 1), ...p.orden.slice(0, i)];
+  const total = p.orden.length;
+  const conTurno = reparto || p.ganador ? null : p.turno;
+  const [lx, ly] = conTurno && conTurno !== v.yo ? lugar(rivales.indexOf(conTurno) + 1, total) : [0, 1];
   const puedeRobar = miTurno && p.robada === null;
 
   let texto;
@@ -143,9 +161,7 @@ function pantallaMesa() {
   else texto = p.jugables.length ? 'Te toca' : 'No tienes ninguna: roba';
 
   const botones = [
-    p.pillable && p.pillable !== v.yo ? `<button class="boton pillar" data-hacer="pillar">¡Pillar a ${esc(de(p.pillable).nombre)}!</button>` : '',
     miTurno && p.robada !== null ? '<button class="boton" data-hacer="pasar">Me la quedo</button>' : '',
-    puedeAvisar ? '<button class="boton oro" data-hacer="ultima">¡Última!</button>' : '',
     p.ganador && mando ? '<button class="boton" data-hacer="sala">Volver a la sala</button><button class="boton oro" data-hacer="empezar">Otra ronda</button>' : '',
   ].join('');
   const orden = [...p.mano].sort((a, b) =>
@@ -155,25 +171,50 @@ function pantallaMesa() {
   app.innerHTML = `<main class="mesa ${reparto ? 'repartiendo' : ''}">
     <div class="barra"><span>Sala <strong>${v.codigo}</strong> ${textoEstado()}</span>
       <button class="enlace" data-hacer="salir">${mando ? 'Cerrar sala' : 'Salir'}</button></div>
-    <ul class="rivales ${rivales.length > 3 ? 'muchos' : ''}" aria-label="Rivales, en orden de turno">${rivales.map(de).map((j) => `<li data-sitio="${j.id}" class="rival ${p.turno === j.id && !reparto ? 'turno' : ''} ${j.presente ? '' : 'ausente'} ${p.avisos[j.id] && p.cuantas[j.id] === 1 ? 'avisa' : ''}">
-      <span class="cuantas" aria-label="${cuantas(j.id)} cartas">${DORSO}<b>${cuantas(j.id)}</b></span>
-      <span class="nombre">${esc(j.nombre)}</span><span class="estado">${estadoRival(j)}</span></li>`).join('')}</ul>
-    <div class="centro-mesa">
-      <div class="montones">
-        <button class="carta dorso" data-hacer="robar" ${puedeRobar ? '' : 'disabled'} aria-label="Robar${p.pendiente ? ` ${p.pendiente}` : ''}">
-          ${DORSO}${puedeRobar ? `<span class="robar">Robar${p.pendiente ? ` ${p.pendiente}` : ''}</span>` : ''}</button>
-        ${reparto ? `<div class="carta hueco"></div>` : carta(p.mesa, 'arriba')}
-        <div class="palo">${reparto ? '' : `${joya(p.color, 54)}${COLOR[p.color]}`}</div>
+    <div class="ronda ${rivales.length > 3 ? 'muchos' : ''}">
+      <div class="tapete">${conTurno ? `<div class="luz" style="left:${50 + lx * 50}%;top:${50 + ly * 50}%"></div>` : ''}</div>
+      <svg class="sentido ${p.sentido < 0 ? 'reves' : ''}" viewBox="0 0 200 200" role="img" aria-label="Sentido: ${p.sentido < 0 ? 'contrario al reloj' : 'del reloj'}" style="animation-delay:-${Date.now() % 24000}ms">
+        <path d="M30 60A80 80 0 0 1 170 60M170 140A80 80 0 0 1 30 140"/><path d="M172 42V62H152M28 158V138H48"/></svg>
+      <div class="centro-mesa">
+        <div class="montones">
+          <button class="carta dorso" data-hacer="robar" ${puedeRobar ? '' : 'disabled'} aria-label="Robar${p.pendiente ? ` ${p.pendiente}` : ''}">
+            ${DORSO}${puedeRobar ? `<span class="robar">Robar${p.pendiente ? ` ${p.pendiente}` : ''}</span>` : ''}</button>
+          ${reparto ? '<div class="carta hueco"></div>' : carta(p.mesa, 'arriba')}
+        </div>
+        <div class="palo">${reparto ? '' : `${joya(p.color, 30)}${COLOR[p.color]}`}</div>
+        <p class="suceso" aria-live="polite">${reparto ? 'Barajando y repartiendo' : esc(p.suceso)}</p>
       </div>
-      <p class="suceso" aria-live="polite">${reparto ? 'Barajando y repartiendo' : esc(p.suceso)}</p>
+      <ul class="asientos" aria-label="Rivales">${rivales.map(de).map((j, k) => {
+        const [x, y] = lugar(k + 1, total);
+        const toca = conTurno === j.id;
+        const globo = p.ganador === j.id ? 'Gana' : reparto || p.ganador ? '' : p.avisos[j.id] ? '¡UNO!' : p.sinAvisar[j.id] ? '¿UNO?' : '';
+        return `<li data-sitio="${j.id}" class="asiento ${toca ? 'turno' : ''} ${j.presente ? '' : 'ausente'}" ${toca ? 'aria-current="true"' : ''}
+          style="left:${50 + x * 50}%;top:${50 + y * 50}%;transform:translate(${-50 - x * 50}%,${-50 - y * 50}%)">
+          <div class="figura"><span class="cara" aria-hidden="true">${esc(iniciales(j.nombre))}</span>
+            ${toca && finTurno ? `<svg class="tiempo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finTurno, TIEMPO_TURNO)}"/></svg>` : ''}
+            <div class="abanico" role="img" aria-label="${cuantas(j.id)} cartas">${abanico(cuantas(j.id))}</div></div>
+          <span class="nombre">${esc(j.nombre)}${j.presente ? '' : ' (sin conexión)'}</span>
+          ${globo ? `<span class="globo">${globo}</span>` : ''}</li>`;
+      }).join('')}</ul>
     </div>
     <section class="mio ${miTurno ? 'turno' : ''}" aria-label="Tu mano">
+      ${miTurno && finTurno ? `<div class="barra-tiempo" style="${gastado(finTurno, TIEMPO_TURNO)}"></div>` : ''}
       <div class="orden"><p>${texto} <span class="nota" id="reloj"></span></p><div class="fila">${botones}</div></div>
       ${p.ganador && !mando ? '<p class="pronto">El anfitrión puede empezar otra ronda.</p>' : ''}
       <div class="mano ${miTurno ? 'toca' : ''}">${orden.map((c, k) => `<button class="carta ${reparto && k >= (reparto.tiene[v.yo] ?? 0) ? 'falta' : ''}" data-hacer="jugar" data-carta="${c.id}"
-        ${p.jugables.includes(c.id) && !reparto ? '' : 'disabled'} aria-label="${nombreCarta(c)}">${dibujar(c)}</button>`).join('')}</div>
+        ${p.jugables.includes(c.id) && !reparto ? '' : 'disabled'} aria-label="${nombreCarta(c)}">${dibujar(c)}</button>`).join('')}
+        ${p.sinAvisar[v.yo] && !p.ganador ? `<button class="uno" data-hacer="uno"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100" style="${gastado(finUno, TIEMPO_UNO)}"/></svg>¡UNO!</button>` : ''}</div>
     </section></main>`;
   document.querySelector('.mano').scrollTop = subida;
+  // La luz viaja de un sitio a otro al cambiar el turno.
+  const luz = document.querySelector('.luz');
+  if (luz) {
+    const aqui = { left: luz.style.left, top: luz.style.top };
+    if (luzAnterior && luzAnterior.left + luzAnterior.top !== aqui.left + aqui.top && !quieto()) {
+      luz.animate([luzAnterior, aqui], { duration: 450, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    }
+    luzAnterior = aqui;
+  } else luzAnterior = null;
   pintarReloj();
 }
 
@@ -181,7 +222,8 @@ function pintarReloj() {
   const r = document.getElementById('reloj');
   if (!r) return;
   const s = Math.ceil((finTurno - Date.now()) / 1000);
-  r.textContent = finTurno && s <= 20 && s >= 0 ? `${s} s` : '';
+  r.textContent = finTurno && !reparto && s >= 0 ? `${s} s` : '';
+  r.classList.toggle('prisa', s <= 5);
 }
 setInterval(pintarReloj, 500);
 
@@ -202,7 +244,7 @@ function pintar() {
 }
 
 // --- Entrar y salir de salas ---
-const sitio = (id) => (id === vista.yo ? document.querySelector('.mano') : document.querySelector(`[data-sitio="${id}"] .cuantas`));
+const sitio = (id) => (id === vista.yo ? document.querySelector('.mano') : document.querySelector(`[data-sitio="${id}"] .abanico`));
 const mazoEn = () => caja(document.querySelector('.dorso'));
 
 function empezarReparto(v) {
@@ -221,7 +263,7 @@ function empezarReparto(v) {
         const c = document.querySelectorAll('.mano .carta')[n - 1];
         c?.classList.remove('falta');
         c?.animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotateY(0)' }], 200);
-      } else sitio(id)?.querySelector('b')?.replaceChildren(String(n));
+      } else { const s = sitio(id); if (s) s.innerHTML = abanico(n); }
     },
     alAcabar() {
       if (reparto !== mio) return;
@@ -266,9 +308,9 @@ function animarCambios(antes, origen) {
     } else {
       for (let k = 0; k < Math.min(nuevas, 8); k++) volar({ de: mazoEn(), a: caja(sitio(id)), espera: 120 + k * 110 });
     }
-    if (p.avisos[id] && !antes.avisos[id]) cartel('¡Última!');
+    if (p.avisos[id] && !antes.avisos[id]) cartel('¡Uno!');
   }
-  if (/ pilla a /.test(p.suceso) && p.suceso !== antes.suceso) cartel('¡Pillado!', 'rojo');
+  if (/ y roba 2$/.test(p.suceso) && p.suceso !== antes.suceso) cartel('¡Se le olvidó!', 'rojo');
   if (p.ganador && !antes.ganador) { lluvia(); cartel(p.ganador === vista.yo ? '¡Has ganado!' : '¡Se acabó!'); }
 }
 
@@ -278,6 +320,7 @@ function alVer(v) {
   const origen = jugada ? caja(jugada) : null;
   vista = v;
   finTurno = v.quedan ? Date.now() + v.quedan : 0;
+  finUno = Date.now() + (v.uno?.[v.yo] ?? 0);
   if (dialogo.open && v.partida?.turno !== v.yo) dialogo.close();
   if (reparto && (!v.partida || v.ronda !== reparto.ronda || v.partida.jugada > 0)) { reparto = null; limpiar(); }
   if (v.partida && v.reparto > 1500 && antes?.ronda !== v.ronda) return empezarReparto(v);
@@ -348,6 +391,10 @@ app.addEventListener('click', (e) => {
     if (vista.partida.mano.find((c) => c.id === id).color) sesion.enviar({ tipo: 'jugar', carta: id });
     else elegirColor(id);
   } else sesion.enviar({ tipo: hacer });
+});
+// «¡Uno!» responde al tocar, sin esperar a levantar el dedo: la mesa puede redibujarse en medio.
+app.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('[data-hacer="uno"]')) sesion?.enviar({ tipo: 'uno' });
 });
 app.addEventListener('change', (e) => {
   if (e.target.dataset.cambia === 'acumular') sesion.enviar({ tipo: 'acumular', valor: e.target.checked });

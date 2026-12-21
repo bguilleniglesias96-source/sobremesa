@@ -1,7 +1,7 @@
 // node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearBaraja, nuevaPartida, actuar, decidirBot, jugadorActual, vistaPartida } from '../js/ultima.js';
+import { crearBaraja, nuevaPartida, actuar, multar, decidirBot, jugadorActual, vistaPartida } from '../js/ultima.js';
 import { POLITICOS, sacarNombre } from '../js/bots.js';
 import { Sala } from '../js/sala.js';
 
@@ -79,16 +79,41 @@ test('acumular suma los +2 y los paga quien no puede responder', () => {
   assert.equal(jugadorActual(p), 'a');
 });
 
-test('si no avisas, te pillan; si avisas, no', () => {
+test('si no dices «¡Uno!» robas dos; si lo dices, no', () => {
   let p = mesa(2, [c(1, 'zafiro', '1'), c(2, 'zafiro', '2')]);
+  assert.equal(actuar(p, 'a', { tipo: 'uno' }), false);
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
-  assert.equal(p.pillable, 'a');
-  assert.ok(actuar(p, 'b', { tipo: 'pillar' }));
+  assert.equal(actuar(p, 'b', { tipo: 'uno' }), false);
+  actuar(p, 'b', { tipo: 'robar' }); // que siga el juego no te libra
+  assert.ok(multar(p, 'a'));
   assert.equal(p.manos.a.length, 3);
+  assert.equal(multar(p, 'a'), false);
   p = mesa(2, [c(1, 'zafiro', '1'), c(2, 'zafiro', '2')]);
-  assert.ok(actuar(p, 'a', { tipo: 'ultima' }));
   actuar(p, 'a', { tipo: 'jugar', carta: 1 });
-  assert.equal(actuar(p, 'b', { tipo: 'pillar' }), false);
+  assert.ok(actuar(p, 'a', { tipo: 'uno' }));
+  assert.equal(multar(p, 'a'), false);
+  assert.equal(p.manos.a.length, 1);
+});
+
+test('la sala multa sola al agotarse los 5 segundos y respeta los 25 del turno', async () => {
+  const s = new Sala({ codigo: 'BBBBB', ritmo: 0.02 }); // 5 s -> 100 ms, 25 s -> 500 ms
+  const a = s.entrar('token-aaaa', 'Ana').id;
+  const b = s.entrar('token-bbbb', 'Bea').id;
+  s.recibir(a, { tipo: 'empezar' });
+  s.listo = 0;
+  const p = s.partida;
+  Object.assign(p, { turno: 0, mesa: [c(900, 'zafiro', '5')], color: 'zafiro' });
+  p.manos[a] = [c(901, 'zafiro', '1'), c(902, 'zafiro', '2')];
+  s.recibir(a, { tipo: 'multa' });
+  s.recibir(a, { tipo: 'jugar', carta: 901 });
+  assert.ok(s.vista(b).uno[a] > 0);
+  assert.ok(s.vista(b).quedan > 400);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(p.manos[a].length, 3);
+  assert.equal(jugadorActual(p), b);
+  await new Promise((r) => setTimeout(r, 380));
+  assert.ok(p.manos[b].length === 8);
+  s.parar();
 });
 
 test('la vista no enseña las cartas de los demás', () => {
