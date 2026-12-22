@@ -1,18 +1,31 @@
 // Esculpe cada huevón a partir de su ficha: forma, colores y rasgos. Todos miran hacia +z.
 import * as T from '../../vendor/three.min.js';
-import { bola, caja, cono, copa, fundir, juntar, malla, superficie, tono, tubo } from '../materia.js';
+import { bola, caja, cono, copa, fundir, juntar, lienzo, malla, superficie, tono, tubo } from '../materia.js';
 import { ESPECIES } from './datos.js';
 
 const { sin, cos, PI } = Math;
-const PIEL = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
+// La piel cambia con el tipo: escamas, piel mojada, fibra vegetal, pelo o piedra.
+const relieve = (tipo) => lienzo(256, 256, (g) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); let q = 5; const az = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  if (tipo === 'brasa') for (let j = 0; j <= 17; j++) for (let i = -1; i <= 16; i++) { const x = i * 16 + (j % 2) * 8, y = j * 16, d = g.createRadialGradient(x, y - 3, 1, x, y, 11); d.addColorStop(0, '#d0d0d0'); d.addColorStop(0.75, '#8a8a8a'); d.addColorStop(1, '#3a3a3a'); g.fillStyle = d; g.beginPath(); g.arc(x, y, 9.4, 0, 7); g.fill(); }
+  if (tipo === 'marea') for (let k = 0; k < 60; k++) { g.strokeStyle = k % 2 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.14)'; g.lineWidth = 2 + az() * 4; g.beginPath(); g.ellipse(az() * 256, az() * 256, 10 + az() * 34, 3 + az() * 6, 0, 0, 7); g.stroke(); }
+  if (tipo === 'huerta') for (let k = 0; k < 46; k++) { const x = k * 5.6; g.strokeStyle = k % 2 ? 'rgba(0,0,0,.3)' : 'rgba(255,255,255,.26)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 5, 80, x - 5, 170, x, 256); g.stroke(); }
+  if (tipo === 'chispa') for (let k = 0; k < 5200; k++) { const x = az() * 256, y = az() * 256, l = 7 + az() * 9; g.strokeStyle = k % 2 ? 'rgba(0,0,0,.34)' : 'rgba(255,255,255,.32)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (az() - 0.5) * 6, y + l); g.stroke(); }
+  if (tipo === 'roca') for (let k = 0; k < 2600; k++) { g.fillStyle = k % 2 ? 'rgba(0,0,0,.24)' : 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(az() * 256, az() * 256, 0.8 + az() * 3.4, 0, 7); g.fill(); }
+}, false);
+const pieles = new Map();
+function pielTipo(tipo) { if (!pieles.has(tipo)) { const b = relieve(tipo); b.wrapS = b.wrapT = T.RepeatWrapping; b.repeat.set(3, 2); pieles.set(tipo, new T.MeshPhysicalMaterial({ vertexColors: true, bumpMap: b, bumpScale: { brasa: 2.2, marea: 0.8, huerta: 1.4, chispa: 2, roca: 3 }[tipo], roughness: { brasa: 0.5, marea: 0.26, huerta: 0.46, chispa: 0.74, roca: 0.86 }[tipo], clearcoat: { marea: 0.9, huerta: 0.4, brasa: 0.25 }[tipo] ?? 0, clearcoatRoughness: 0.25 })); } return pieles.get(tipo); }
+let PIEL = null;
 const PIEDRA = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
 const FUEGO = (c, i = 1.6) => ({ emissive: c, emissiveIntensity: i });
 const ALA = { side: T.DoubleSide, roughness: 0.5 };
 
 // Un huevo: más ancho por abajo. pinta(x, y, z) dice qué color lleva cada punto.
-function huevo(a, b, c, pinta, m = PIEL, nu = 30) {
+function huevo(a, b, c, pinta, m = PIEL, nu = 40) {
+  m ??= PIEL;
   const o = superficie(nu, Math.round(nu * 0.7), (u, v) => { const q = v * PI, r = sin(q) * (1 - 0.17 * cos(q)), g = u * PI * 2; return [sin(g) * r * a, cos(q) * b, cos(g) * r * c]; }, '#ffffff');
   const p = o.geometry.attributes.position, k = o.geometry.attributes.color, t = new T.Color();
+  const uv = o.geometry.attributes.uv, nv = Math.round(nu * 0.7); for (let j = 0, i = 0; j <= nv; j++) for (let q = 0; q <= nu; q++, i++) uv.setXY(i, q / nu, j / nv);
   for (let i = 0; i < p.count; i++) { t.set(pinta(p.getX(i) / a, p.getY(i) / b, p.getZ(i) / c)); k.setXYZ(i, t.r, t.g, t.b); }
   o.material = m;
   return o;
@@ -48,6 +61,10 @@ function cara(g, x, y, z, r, E, boca = true) {
     if (!E.fase) g.add(en(esc(bola(s * 0.42, '#ff8f8a'), 1, 0.6, 0.3), x + sin(0.8) * r * l, y - r * 0.18, z + cos(0.8) * r * 0.93, 0, 0.8 * l, 0));
   }
   if (boca) g.add(en(malla(new T.TorusGeometry(r * 0.15, r * 0.032, 6, 14, PI), '#4a1f1c'), x, y - r * 0.2, z + r * 1.0, -0.15, 0, furia ? 0 : PI));
+  for (const l of [-1, 1]) { // párpados y cejas de verdad
+    const a = 0.46, px = x + sin(a) * r * l * 0.94, pz = z + cos(a) * r * 0.9, p = malla(new T.SphereGeometry(s * 1.07, 18, 8, 0, PI * 2, 0, furia ? 1.18 : E.fase ? 0.98 : 0.72), tono(E.col[0], 0.86)); p.scale.set(0.88, 1.15, 0.56); g.add(en(p, px, y + r * 0.14, pz, furia ? 0.1 : -0.1, a * l, l * (furia ? 0.3 : -0.05)));
+    if (boca) g.add(bola(r * 0.028, tono(E.col[0], 0.4), x + l * r * 0.07, y - r * 0.06, z + r * 1.0));
+  }
   if (furia && boca) for (const l of [-1, 1]) g.add(en(cono(r * 0.045, r * 0.13, '#fffdf4'), x + l * r * 0.1, y - r * 0.12, z + r * 1.01, PI, 0, 0));
 }
 
@@ -57,6 +74,7 @@ const hoja = (s, c) => lamina([[0, 0], [0.22 * s, 0.24 * s, 0, 0.62 * s], [-0.22
 const cuerno = (g, x, y, z, s, l, c) => { for (let k = 0; k < 5; k++) { const a = k * 0.34; g.add(en(tubo(s * (0.075 - k * 0.014), s * (0.092 - k * 0.014), s * 0.17, c, 0, 0, 0, { roughness: 0.35 }), x + l * s * (0.06 + sin(a) * 0.32), y + s * (0.05 + k * 0.105), z, 0, 0, -l * (1.05 - a * 0.75))); } };
 
 export function huevon(id, bri = false) {
+  PIEL = pielTipo(ESPECIES[id].tipo);
   const E = ESPECIES[id], P = piel(E, bri), { c1, c2, c3, osc } = P, g = new T.Group(), alas = [], f = E.fase, si = (r) => E.rasgos.includes(r);
   // cab: donde va la cara; top: lo alto; lomo: la espalda
   let cab = { x: 0, y: 0.72, z: 0, r: 0.46 }, top = 1.24, lomo = { y: 0.6, z: -0.42 }, dedos = true;
@@ -83,8 +101,8 @@ export function huevon(id, bri = false) {
       g.add(en(cono(0.095, 0.26, '#f0a02a'), 0, 0.93, 0.56, PI / 2, 0, 0), en(cono(0.07, 0.16, '#c87a18'), 0, 0.87, 0.5, PI / 2 + 0.2, 0, 0)); dedos = false; break;
     }
     case 'serpiente': {
-      const n = 6 + f * 2; for (let k = 0; k < n; k++) { const q = k / n, a = q * 4.4; g.add(en(huevo(0.3 - q * 0.2, 0.3 - q * 0.17, 0.32 - q * 0.2, (x, y, z) => (y < -0.25 ? c3 : k % 2 ? c1 : tono(c1, 0.88)), PIEL, 18), sin(a) * 0.4 * (0.4 + q), 0.34 - q * 0.16, -0.05 - k * 0.2 + 0.15 * cos(a))); }
-      g.add(en(huevo(0.27, 0.36, 0.27, P.cuerpo, PIEL, 20), 0, 0.58, 0.06), en(huevo(0.37, 0.4, 0.37, P.cabeza), 0, 0.98, 0.14));
+      const n = 6 + f * 2; for (let k = 0; k < n; k++) { const q = k / n, a = q * 4.4; g.add(en(huevo(0.3 - q * 0.2, 0.3 - q * 0.17, 0.32 - q * 0.2, (x, y, z) => (y < -0.25 ? c3 : k % 2 ? c1 : tono(c1, 0.88)), PIEL, 24), sin(a) * 0.4 * (0.4 + q), 0.34 - q * 0.16, -0.05 - k * 0.2 + 0.15 * cos(a))); }
+      g.add(en(huevo(0.27, 0.36, 0.27, P.cuerpo, PIEL, 26), 0, 0.58, 0.06), en(huevo(0.37, 0.4, 0.37, P.cabeza), 0, 0.98, 0.14));
       cab = { x: 0, y: 0.99, z: 0.14, r: 0.35 }; top = 1.34; lomo = { y: 0.3, z: -0.9 - f * 0.4 }; break;
     }
     case 'pez': {
@@ -144,6 +162,12 @@ export function huevon(id, bri = false) {
   if (si('puerta')) g.add(en(malla(new T.CylinderGeometry(0.13, 0.13, 0.06, 18), '#4a3322'), 0, 0.42, 0.43, PI / 2, 0, 0), caja(0.26, 0.24, 0.06, '#4a3322', 0, 0.3, 0.43));
   if (si('aletas')) for (const l of [-1, 1]) g.add(en(lamina([[0, 0], [0.26, 0.1, 0.36, 0.4], [0.05, 0.3, 0, 0.26]], c2), l * r * 0.85, y + 0.05, z - 0.06, 0, l > 0 ? 0.4 : PI - 0.4, 0));
   if (si('ojos')) for (const l of [-1, 1]) g.add(bola(0.13, c1, l * r * 0.52, top - 0.04, z + 0.05));
+  // detalles que crecen con la edad
+  if (f && ['pie', 'torre', 'pulpo'].includes(E.forma)) for (const l of [-1, 1]) g.add(en(esc(bola(0.15 * e, c2), 1.05, 0.62, 1), l * 0.4, E.forma === 'pie' ? 0.95 : 0.75, 0, 0, 0, l * -0.5), en(esc(bola(0.1 * e, tono(c2, 0.8)), 1.05, 0.6, 1), l * 0.45, E.forma === 'pie' ? 0.86 : 0.66, 0.02, 0, 0, l * -0.6));
+  if (E.forma === 'pie') for (const l of [-1, 1]) for (const q of [-1, 0, 1]) g.add(bola(0.05, c3, l * 0.22 + q * 0.075, 0.075, 0.31 - Math.abs(q) * 0.025));
+  if (E.forma === 'cuatro') { for (const l of [-1, 1]) for (const zz of [0.24, -0.5]) for (const q of [-1, 0, 1]) g.add(bola(0.042, c3, l * 0.25 + q * 0.06, 0.05, zz + 0.17)); if (E.tipo !== 'roca') for (let k = 0; k < 9; k++) g.add(en(esc(cono(0.075, 0.24 + f * 0.06, k % 2 ? c3 : tono(c3, 0.9)), 1, 1, 0.6), (k % 3 - 1) * 0.13, 0.7 - Math.floor(k / 3) * 0.09, 0.4 - Math.floor(k / 3) * 0.05, 2.7, 0, (k % 3 - 1) * 0.3)); }
+  if (E.forma === 'pajaro') for (let k = 0; k < 14; k++) g.add(en(esc(bola(0.085, k % 2 ? c3 : tono(c3, 0.92)), 1, 1.4, 0.4), Math.sin((k % 5 - 2) * 0.32) * 0.36, 0.86 - Math.floor(k / 5) * 0.13, 0.4 - Math.abs(k % 5 - 2) * 0.035, 0.25, (k % 5 - 2) * 0.32, 0));
+  if (E.leyenda) for (let k = 0; k < 10; k++) { const a = (k / 10) * PI * 2; g.add(en(malla(new T.OctahedronGeometry(0.055), c2, 0, 0, 0, FUEGO(c2, 1.6)), sin(a) * 0.86, 0.85 + sin(a * 3) * 0.24, cos(a) * 0.86)); }
   const cola = new T.Group();
   if (si('cola')) { const n = 6 + f; for (let k = 0; k < n; k++) cola.add(bola(0.11 * (1 - k * 0.08) * e, k > n - 3 ? c2 : c1, sin(k * 0.5) * 0.07, k * k * 0.017, -k * 0.13 * e)); if (E.tipo === 'brasa' && f) cola.add(en(llama(0.8), sin((n - 1) * 0.5) * 0.07, (n - 1) ** 2 * 0.017 + 0.02, -(n - 1) * 0.13 * e)); }
   if (si('aspas')) { const a = new T.Group(); for (let k = 0; k < 4; k++) { const q = juntar(caja(0.045, 0.72, 0.03, '#6a4a30', 0, 0.36, 0), caja(0.2, 0.5, 0.012, '#fffaf0', 0.1, 0.45, 0)); q.rotation.z = (k * PI) / 2; a.add(q); } a.position.set(0, top - 0.02, z + r + 0.14); a.userData.gira = true; alas.push(a); }

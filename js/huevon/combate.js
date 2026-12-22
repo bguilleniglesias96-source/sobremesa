@@ -13,7 +13,7 @@ export function dano(de, a, at, azar) {
   const A = Math.max(stat(x, fis ? 1 : 4), stat(x, fis ? 4 : 1) * 0.8) * k15(de.mod.atq) * (x.est?.t === 'quema' ? 0.8 : 1);
   const ef = eficacia(m.tipo, ESPECIES[y.id].tipo), critico = azar() < 0.07;
   const d = (((2 * x.niv) / 5 + 2) * m.pot * (A / (stat(y, 2) * k15(a.mod.def)))) / 50 + 2;
-  return { d: Math.max(1, Math.floor(d * (E.tipo === m.tipo ? 1.4 : 1) * ef * (critico ? 1.6 : 1) * (0.86 + azar() * 0.14))), ef, critico };
+  return { d: Math.max(1, Math.floor(d * (E.tipo === m.tipo ? 1.4 : 1) * ef * (critico ? 1.6 : 1) * (OBJETOS[x.obj]?.lleva === m.tipo ? 1.2 : 1) * (y.obj === 'll_casco' ? 0.85 : 1) * (0.86 + azar() * 0.14))), ef, critico };
 }
 const DICE = { quema: 'se ha quemado', paraliza: 'tiene calambres', duerme: 'se ha echado la siesta' };
 
@@ -90,6 +90,7 @@ export function turno(b, acciones, azar = Math.random) {
     const x = activo(b.lados[i]);
     if (x.ps > 0 && x.est?.t === 'quema') { x.ps = Math.max(0, x.ps - Math.ceil(stat(x, 0) / 14)); ev.push({ t: 'golpe', i, ps: x.ps, max: stat(x, 0), ef: 1, arde: true, s: `La quemadura escuece a ${nombreDe(x)}.` }); if (!x.ps) { x.est = null; ev.push({ t: 'cae', i, s: `¡${nombreDe(x)} se ha cascado!` }); } }
   }
+  for (const i of [0, 1]) { const x = activo(b.lados[i]), max = stat(x, 0); if (x.ps > 0 && x.ps < max && x.obj === 'll_paella') { x.ps = Math.min(max, x.ps + Math.ceil(max / 16)); ev.push({ t: 'cura', i, ps: x.ps, max, s: `${nombreDe(x)} pica algo del táper.` }); } }
   return ev;
 }
 // Lo que elegiría un rival con dos dedos de frente.

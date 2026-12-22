@@ -21,7 +21,7 @@ export class Red {
   recibe(m) {
     if (!m || m.de === this.id) return;
     if (m.t === 'adios') { this.baja(m.de); return; }
-    if (m.t === 'pos' && m.d) { const d = m.d, nueva = !this.gente.has(m.de); this.gente.set(m.de, { id: m.de, n: String(d.n ?? '¿?').slice(0, 14), a: d.a, z: String(d.z), x: Number(d.x) || 0, y: Number(d.y) || 0, d: 'NSEO'.includes(d.d) ? d.d : 'S', o: !!d.o, visto: Date.now() }); if (nueva) { this.enviar('pos', this.yo()); this.alMensaje({ t: 'entra', de: m.de, d }); } return; }
+    if (m.t === 'pos' && m.d) { const d = m.d, nueva = !this.gente.has(m.de); this.gente.set(m.de, { id: m.de, n: String(d.n ?? '¿?').slice(0, 14), a: d.a, z: String(d.z), x: Number(d.x) || 0, y: Number(d.y) || 0, d: Number(d.d) || 0, o: !!d.o, visto: Date.now() }); if (nueva) { this.enviar('pos', this.yo()); this.alMensaje({ t: 'entra', de: m.de, d }); } return; }
     if (this.gente.has(m.de)) { this.gente.get(m.de).visto = Date.now(); this.alMensaje(m); }
   }
   baja(id) { const g = this.gente.get(id); if (this.gente.delete(id)) this.alMensaje({ t: 'sale', de: id, d: g }); }

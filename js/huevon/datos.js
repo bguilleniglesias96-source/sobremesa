@@ -23,7 +23,8 @@ export const ATAQUES = {
   salpicon: A('Salpicón', 'marea', 40, 100, 30), manguerazo: A('Manguerazo', 'marea', 65, 100, 18, ['bajaVel', 0.2]), oleaje: A('Oleaje', 'marea', 88, 95, 10), galerna: A('Galerna', 'marea', 115, 80, 5, ['bajaVel', 0.3]), chapuzon: A('Chapuzón', 'marea', 0, 100, 10, ['cura', 1]),
   hojarasca: A('Hojarasca', 'huerta', 40, 100, 30), mordisco: A('Bocado verde', 'huerta', 60, 100, 15, ['drena', 1]), vendimia: A('Vendimia', 'huerta', 88, 95, 10), cosecha: A('Gran cosecha', 'huerta', 115, 80, 5, ['bajaDef', 0.3]), polen: A('Alergia', 'huerta', 0, 80, 12, ['duerme', 1]),
   calambre: A('Calambre', 'chispa', 40, 100, 30, ['paraliza', 0.1]), chispazo: A('Chispazo', 'chispa', 65, 100, 18, ['paraliza', 0.15]), apagon: A('Apagón', 'chispa', 88, 95, 10), tormenta: A('Tormenta de verano', 'chispa', 115, 80, 5, ['paraliza', 0.3]), factura: A('Factura de la luz', 'chispa', 0, 85, 15, ['paraliza', 1]),
-  pedrada: A('Pedrada', 'roca', 40, 100, 30), adoquinazo: A('Adoquinazo', 'roca', 65, 95, 18), derrumbe: A('Derrumbe', 'roca', 88, 95, 10, ['bajaVel', 0.2]), cantera: A('Cantera', 'roca', 115, 80, 5, ['bajaDef', 0.3]), muralla: A('Muralla', 'roca', 0, 100, 15, ['subeDef', 1]),
+  pedrada: A('Pedrada', 'roca', 40, 100, 30), adoquinazo: A('Adoquinazo', 'roca', 65, 95, 18), derrumbe: A('Derrumbe', 'roca', 88, 95, 10, ['bajaVel', 0.2]), cantera: A('Cantera', 'roca', 115, 80, 5, ['bajaDef', 0.3]), barbacoa: A('Barbacoa de domingo', 'brasa', 78, 100, 12, ['quema', 0.2]), solazo: A('Solazo de agosto', 'brasa', 102, 90, 7), marejada: A('Marejada', 'marea', 102, 90, 7), tobogan: A('Tobogán', 'marea', 78, 100, 12, ['bajaVel', 0.3]), injerto: A('Injerto', 'huerta', 78, 100, 10, ['drena', 1]), olivazo: A('Olivazo', 'huerta', 102, 90, 7), wifi: A('Wifi del vecino', 'chispa', 78, 100, 12, ['paraliza', 0.2]), altatension: A('Alta tensión', 'chispa', 102, 90, 7), terrazo: A('Terrazo', 'roca', 78, 100, 12, ['bajaDef', 0.2]), meteorito: A('Meteorito', 'roca', 102, 90, 7), verbena: A('Verbena', 'comun', 0, 100, 12, ['subeAtq', 1]),
+  muralla: A('Muralla', 'roca', 0, 100, 15, ['subeDef', 1]),
 };
 const PROPIOS = { brasa: ['ascua', 'churrasco', 'mascleta', 'hoguera', 'picante'], marea: ['salpicon', 'manguerazo', 'oleaje', 'galerna', 'chapuzon'], huerta: ['hojarasca', 'mordisco', 'vendimia', 'cosecha', 'polen'], chispa: ['calambre', 'chispazo', 'apagon', 'tormenta', 'factura'], roca: ['pedrada', 'adoquinazo', 'derrumbe', 'cantera', 'muralla'] };
 
@@ -139,3 +140,12 @@ export const OBJETOS = {
   bombon: { n: 'Bombón de nivel', i: '🍬', p: 0, nivel: 1, d: 'Sube un nivel.' },
   colonia: { n: 'Colonia a granel', i: '🧴', p: 250, repele: 120, d: 'Los salvajes no se acercan en 120 pasos.' },
 };
+
+// Vídeos que enseñan un ataque: sirven para los de su tipo; los comunes, para todos.
+for (const [a, p] of [['barbacoa', 1800], ['solazo', 4200], ['tobogan', 1800], ['marejada', 4200], ['injerto', 1800], ['olivazo', 4200], ['wifi', 1800], ['altatension', 4200], ['terrazo', 1800], ['meteorito', 4200], ['verbena', 1200], ['siestazo', 1500], ['almuerzo', 1500], ['empujon', 2200], ['testarazo', 3600]]) OBJETOS[`mt_${a}`] = { n: `Vídeo: ${ATAQUES[a].n}`, i: '📼', p, mt: a, d: `Enseña ${ATAQUES[a].n} (${TIPOS[ATAQUES[a].tipo].n}${ATAQUES[a].pot ? `, fuerza ${ATAQUES[a].pot}` : ''}) a ${ATAQUES[a].tipo === 'comun' ? 'cualquiera' : `los de tipo ${TIPOS[ATAQUES[a].tipo].n}`}.` };
+export const puedeAprender = (h, a) => !h.ats.some((q) => q.a === a) && (ATAQUES[a].tipo === 'comun' || ATAQUES[a].tipo === ESPECIES[h.id].tipo);
+// Objetos que lleva puestos un huevón durante los combates
+Object.assign(OBJETOS, {
+  ll_brasa: { n: 'Mechero de bar', i: '🔥', p: 1500, lleva: 'brasa', d: 'Puesto: ataques de Brasa un 20 % más fuertes.' }, ll_marea: { n: 'Gorro de natación', i: '🩱', p: 1500, lleva: 'marea', d: 'Puesto: ataques de Marea un 20 % más fuertes.' }, ll_huerta: { n: 'Abono natural', i: '🌱', p: 1500, lleva: 'huerta', d: 'Puesto: ataques de Huerta un 20 % más fuertes.' }, ll_chispa: { n: 'Regleta', i: '🔌', p: 1500, lleva: 'chispa', d: 'Puesto: ataques de Chispa un 20 % más fuertes.' }, ll_roca: { n: 'Baldosa suelta', i: '🧱', p: 1500, lleva: 'roca', d: 'Puesto: ataques de Roca un 20 % más fuertes.' },
+  ll_casco: { n: 'Casco de obra', i: '⛑️', p: 2400, lleva: 'casco', d: 'Puesto: recibe un 15 % menos de daño.' }, ll_paella: { n: 'Táper de la abuela', i: '🍱', p: 2400, lleva: 'taper', d: 'Puesto: recupera un poco de vida cada turno.' },
+});

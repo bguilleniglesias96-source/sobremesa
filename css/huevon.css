@@ -17,6 +17,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #2f86d6; outline-
 #bA { right: 22px; bottom: calc(34px + env(safe-area-inset-bottom)); width: 78px; height: 78px; font-size: 30px; background: var(--rojo) !important; box-shadow: 0 5px 0 #7d2419; }
 #bA:active { transform: translateY(4px); box-shadow: 0 1px 0 #7d2419; }
 #bR { right: 112px; bottom: calc(26px + env(safe-area-inset-bottom)); width: 54px; height: 54px; font-size: 22px; }
+#bV { right: 122px; bottom: calc(92px + env(safe-area-inset-bottom)); width: 54px; height: 54px; font-size: 24px; }
 #bR.si { background: var(--yema) !important; }
 #pie { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; display: flex; gap: 6px; font-weight: 700; font-size: 15px; pointer-events: none; }
 #pie span { background: var(--crema); padding: 5px 10px; border-radius: 9px; box-shadow: 0 2px 0 var(--linea); }
@@ -75,3 +76,7 @@ svg line { stroke: #c8402f; stroke-width: .8; } svg line.no { stroke-dasharray: 
 }
 @media (max-height: 560px) and (min-width: 721px) { #abajo { grid-template-columns: 1fr 1.3fr; } #m0 { bottom: 170px; } #acciones button { min-height: 42px; } }
 @media (prefers-reduced-motion: reduce) { #dialogo.lista i, svg .yo { animation: none; } }
+
+svg path.mar { fill: none; stroke: #2f6fb8; stroke-width: .6; stroke-dasharray: 1.6 1.2; }
+.cura { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; background: #dff1f4e8; } .cura img { width: 130px; animation: bote .5s infinite alternate; }
+#cine .cura + p { z-index: 1; color: #123; bottom: 22vh; font-weight: 700; }

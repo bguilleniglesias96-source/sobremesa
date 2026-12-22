@@ -8,14 +8,22 @@ import { muneco } from '../muneco.js';
 import { Mandos } from '../mandos.js';
 import * as T from '../../vendor/three.min.js';
 import { fundir, juntar, malla, tubo } from '../materia.js';
-import { ATAQUES, ESPECIES, ESTADISTICAS, INICIALES, LISTA_TIPOS, OBJETOS, TIPOS, crear, eficacia, nombreDe, porNombre, stat, xpDe } from './datos.js';
+import { ATAQUES, ESPECIES, ESTADISTICAS, INICIALES, LISTA_TIPOS, OBJETOS, TIPOS, crear, puedeAprender, eficacia, nombreDe, porNombre, stat, xpDe } from './datos.js';
 import { activo, cambiar, evoluciona, evolucionar, ganarXp, lado, pensar, quedan, turno, usarObjeto, xpPor } from './combate.js';
-import { GIMNASIOS, LIDERES, VIAJABLES, ZONAS, libre, semilla, zona } from './mundo.js';
-import { Escena, retrato } from './escena.js';
+import { GIMNASIOS, HOSPITAL, LIDERES, SITIO, VIAJABLES, ZONAS, libre, semilla, sitio, zona, zonaEn } from './mundo.js';
+import { Escena, GIRO, retrato } from './escena.js';
+import { metro, travesia, vuelo } from './viajes.js';
 import { huevon } from './bicho.js';
 import { Red, limpiarCodigo } from './red.js';
 
 Object.assign(EFECTOS, {
+  tren: (c, s, t) => { soplo(c, s, t, { f: 220, hasta: 700, q: 0.5, vol: 0.45, ataque: 0.8, dura: 2.2 }); for (let k = 0; k < 9; k++) nota(c, s, t + k * 0.22, { f: 95, hasta: 60, vol: 0.2, dura: 0.08 }); },
+  puertas: (c, s, t) => { [880, 698].forEach((f, k) => nota(c, s, t + k * 0.16, { f, vol: 0.14, dura: 0.3 })); soplo(c, s, t + 0.3, { f: 1400, q: 0.7, vol: 0.2, dura: 0.4 }); },
+  avion: (c, s, t) => { soplo(c, s, t, { f: 300, hasta: 1500, q: 0.4, vol: 0.5, ataque: 1.6, dura: 3.2 }); nota(c, s, t, { f: 90, hasta: 260, tipo: 'sawtooth', vol: 0.05, ataque: 1, dura: 3 }); },
+  bocina: (c, s, t) => [87, 110].forEach((f) => nota(c, s, t, { f, tipo: 'sawtooth', vol: 0.16, ataque: 0.1, dura: 1.5 })),
+  timbre: (c, s, t) => [1320, 990].forEach((f, k) => nota(c, s, t + k * 0.09, { f, tipo: 'triangle', vol: 0.13, dura: 0.25 })),
+  paso: (c, s, t) => soplo(c, s, t, { f: azar(700, 1200), q: 0.8, vol: 0.05, dura: 0.05 }),
+  arranca: (c, s, t) => { nota(c, s, t, { f: 60, hasta: 130, tipo: 'sawtooth', vol: 0.15, ataque: 0.1, dura: 0.7 }); soplo(c, s, t, { f: 300, vol: 0.2, dura: 0.5 }); },
   paf: (c, s, t) => { soplo(c, s, t, { f: 900, q: 0.6, vol: 0.5, dura: 0.12 }); nota(c, s, t, { f: 180, hasta: 60, vol: 0.5, dura: 0.16 }); },
   pafo: (c, s, t) => { soplo(c, s, t, { f: 1600, q: 0.5, vol: 0.6, dura: 0.22 }); nota(c, s, t, { f: 240, hasta: 45, vol: 0.7, dura: 0.3 }); },
   lanzar: (c, s, t) => soplo(c, s, t, { f: 700, hasta: 2400, q: 1.2, vol: 0.4, dura: 0.4 }),
@@ -37,10 +45,10 @@ const CLAVE = 'huevon.partida', $ = (q) => document.querySelector(q);
 const lim = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms * prisa));
 const DIR = { N: [0, -1], S: [0, 1], E: [1, 0], O: [-1, 0] }, OPUESTA = { N: 'S', S: 'N', E: 'O', O: 'E' };
-let prisa = 1, esc, P, z, red, mandos, ocupado = true, paso = null, corre = false, uiCombate = null, golpeA = 0;
-const nueva = (n, a) => ({ v: 1, nombre: n, aspecto: a, equipo: [], almacen: [], bolsa: { carton: 8, croqueta: 4 }, dinero: 600, medallas: [], vistos: [], cogidos: [], zona: 'trescantos', x: 8, y: 25, dir: 'S', visitadas: ['trescantos'], hechos: {}, repele: 0, pasos: 0, bar: ['trescantos', 12, 13] });
+let prisa = 1, esc, P, z, red, mandos, ocupado = true, corre = false, uiCombate = null, golpeA = 0;
+const nueva = (n, a) => ({ v: 1, nombre: n, aspecto: a, equipo: [], almacen: [], bolsa: { carton: 8, croqueta: 4 }, dinero: 600, medallas: [], vistos: [], cogidos: [], zona: 'trescantos', x: 8, y: 25, ang: 0, v2: 1, veh: null, fuera: null, visitadas: ['trescantos'], hechos: {}, repele: 0, pasos: 0, bar: null });
 export function leerPartida() { try { const p = JSON.parse(localStorage.getItem(CLAVE)); return p?.v === 1 && p.equipo?.length ? p : null; } catch { return null; } }
-const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(P)); } catch { /* sin memoria */ } };
+const guardar = () => { if (P.zona.startsWith('gim-') || P.zona.startsWith('int:')) { /* dentro de un sitio se guarda igual: al volver sales por la puerta */ } try { localStorage.setItem(CLAVE, JSON.stringify(P)); } catch { /* sin memoria */ } };
 const dar = (o, q = 1) => { P.bolsa[o] = (P.bolsa[o] ?? 0) + q; if (P.bolsa[o] <= 0) delete P.bolsa[o]; };
 const visto = (id, cogido) => { if (!P.vistos.includes(id)) P.vistos.push(id); if (cogido && !P.cogidos.includes(id)) P.cogidos.push(id); };
 const hecho = (k) => !!P.hechos[k];
@@ -75,113 +83,157 @@ const elegirHuevon = (titulo, lista = P.equipo, vale = () => true, cierra = true
 async function tapa(seg, hacer, clase = '') { const n = $('#negro'); n.className = `ve ${clase}`; await espera(seg * 1000); await hacer(); await espera(80); n.className = clase; }
 
 // ————— Andar por el mundo —————
+const inter = (id) => id.startsWith('gim-') || id.startsWith('int:');
+const casilla = (x, y) => { const id = zonaEn(x, y); if (!id) return null; const q = zona(id), o = sitio(id); return [q, q.t[y - o.y]?.[x - o.x]]; };
 const estadoMundo = {
+  zonaEn, casilla, pisable: (q, x, y) => q && libre(q, x, y) && 'p.s,'.includes(q.t[y][x]),
   cartel: (q, l) => { const [a, , r] = q.def.sal[l]; return `${ZONAS[a].n}${r && P.medallas.length < r && r < 9 ? ` · ${r} 🏅` : ''}`; },
   cogido: (id) => hecho(id),
   visible: (g) => (g.clase === 'jefe' ? !hecho(g.id) : g.si ? g.si() : true),
-  aspecto: (g) => { const az = semilla(g.id); if (g.clase === 'lider') { const [cuerpo, pelo, peinado, extra, estilo, ropa, pantalon, talla = 0] = LIDERES[g.lider].a; return { cuerpo, pelo, peinado, extra, estilo, ropa, pantalon, talla, piel: 1 }; } if (g.clase === 'banda') return { ...aspectoAlAzar(undefined, az), ropa: 10, estilo: 3, pantalon: 3, peinado: 7, pelo: 9 }; if (g.clase === 'jefe') return { cuerpo: 0, talla: 2, estilo: 3, ropa: 10, pantalon: 3, piel: 2, pelo: 6, peinado: 8, extra: 7 }; if (g.a) return g.a; if (g.famoso) return aspectoDeBot(g.n); return aspectoAlAzar(/a$/.test(g.n.split(' ')[0]) ? 1 : 0, az); },
+  aspecto: (g) => { const az = semilla(g.id); if (g.bata) return { ...aspectoAlAzar(/a |a$/.test(g.n.split(' ')[0]) ? 1 : 0, az), ropa: 10, estilo: 3, pantalon: 4 }; if (g.clase === 'lider') { const [cuerpo, pelo, peinado, extra, estilo, ropa, pantalon, talla = 0] = LIDERES[g.lider].a; return { cuerpo, pelo, peinado, extra, estilo, ropa, pantalon, talla, piel: 1 }; } if (g.clase === 'banda') return { ...aspectoAlAzar(undefined, az), ropa: 10, estilo: 3, pantalon: 3, peinado: 7, pelo: 9 }; if (g.clase === 'jefe') return { cuerpo: 0, talla: 2, estilo: 3, ropa: 10, pantalon: 3, piel: 2, pelo: 6, peinado: 8, extra: 7 }; if (g.a) return g.a; if (g.famoso) return aspectoDeBot(g.n); return aspectoAlAzar(/a$/.test(g.n.split(' ')[0]) ? 1 : 0, az); },
 };
 const NANDO = { cuerpo: 0, talla: 1, estilo: 2, ropa: 2, pantalon: 1, piel: 1, pelo: 4, peinado: 1, extra: 9 };
 const YEMA = { cuerpo: 1, talla: 0, estilo: 3, ropa: 10, pantalon: 0, piel: 1, pelo: 6, peinado: 4, extra: 1 };
 const inicialRival = () => { const k = INICIALES.indexOf(P.inicial); return INICIALES[(k + 1) % 3]; };
 function prepararZonas() {
-  zona('trescantos').gente = zona('trescantos').gente.filter((g) => g.y !== 25 || g.x !== 8);
-  const mete = (id, g) => { const q = zona(id); if (!q.gente.some((o) => o.id === g.id)) { q.gente = q.gente.filter((o) => o.x !== g.x || o.y !== g.y); q.sol[g.y][g.x] = false; q.gente.push(g); } };
+  const mete = (id, g) => { const q = zona(id); if (!q.gente.some((o) => o.id === g.id)) { q.gente = q.gente.filter((o) => Math.hypot(o.x - g.x, o.y - g.y) > 1.5); q.sol[g.y][g.x] = false; q.objs = q.objs.filter((o) => o.mon || o.x !== g.x || o.y !== g.y); q.gente.push(g); } };
   mete('trescantos', { id: 'yema', x: 8, y: 26, dir: 'N', clase: 'vecino', n: 'Profesora Yema', a: YEMA, txt: 'Las cajas, siempre con el huevón cansado. Y no te olvides de pasar por los gimnasios: ocho medallas y la Moncloa.' });
-  [['alcala', 6, 14, 9], ['valladolid', 18, 24, 22], ['barcelona', 7, 14, 32], ['pontevedra', 18, 7, 45]].forEach(([id, x, y, nv], k) => mete(id, { id: `nando${k}`, x, y, dir: k === 1 ? 'S' : k === 3 ? 'N' : 'O', clase: 'rival', n: 'Nando', a: NANDO, si: () => !hecho(`nando${k}`), premio: nv * 60, txt: ['¡Hombre, tú por aquí! He dormido en el sofá de mi tía y aun así te gano.', 'Yo ya tengo medalla y media. La media es una pegatina.', 'He venido en AVE. Tú, andando, ¿no? Se nota en las zapatillas.', 'Última parada antes de la Moncloa. Si pierdo, me vuelvo a opositar.'][k], fin: ['Vale, vale. Era de calentamiento.', 'Te lo dejo en empate. ¿No? Bueno.', 'La batería social, que la tengo baja.', 'Ve tú. Y cuéntame si dan café.'][k], eq: () => { const i = inicialRival() + (nv >= 32 ? 2 : nv >= 16 ? 1 : 0); return [[porNombre(['Miaulín', 'Tormentín', 'Miaultaje', 'Miaultaje'][k]), nv - 1], ...(k > 0 ? [[porNombre(['', 'Quesín', 'Manchegón', 'Curadón'][k]), nv - 1]] : []), ...(k > 1 ? [[porNombre('Dehesón'), nv]] : []), [i, nv]]; } }));
-  mete('valencia', { id: 'espumadera', x: 18, y: 27, dir: 'N', clase: 'rival', n: 'Doña Espumadera', a: { cuerpo: 1, talla: 0, estilo: 1, ropa: 0, pantalon: 3, piel: 1, pelo: 0, peinado: 4, extra: 4 }, si: () => !hecho('espumadera'), premio: 2600, txt: 'Soy la mano derecha de Don Sartén. Nos llevamos todos los huevones de la Albufera, y el flotador también.', fin: '¡Quédate el flotador! De todas formas, me hacía bolsas.', eq: [[porNombre('Quemachón'), 29], [porNombre('Zumazo') - 1, 29], [porNombre('Botijón'), 30], [porNombre('Picantón'), 31]] });
-  for (const id of VIAJABLES) { const az = semilla(`fam${id}`); for (const g of zona(id).gente) if (g.famoso && !g.a) g.n = FAMOSOS.filter((n) => !Object.values(LIDERES).some((l) => l.n === n))[Math.floor(az() * (FAMOSOS.length - 9))]; }
+  [['alcala', 8, 13, 9], ['valladolid', 23, 29, 22], ['barcelona', 8, 13, 32], ['pontevedra', 23, 6, 45]].forEach(([id, x, y, nv], k) => mete(id, { id: `nando${k}`, x, y, dir: k % 2 ? 'E' : 'S', clase: 'rival', n: 'Nando', a: NANDO, si: () => !hecho(`nando${k}`), premio: nv * 60, txt: ['¡Hombre, tú por aquí! He dormido en el sofá de mi tía y aun así te gano.', 'Yo ya tengo medalla y media. La media es una pegatina.', 'He venido en AVE. Tú, andando, ¿no? Se nota en las zapatillas.', 'Última parada antes de la Moncloa. Si pierdo, me vuelvo a opositar.'][k], fin: ['Vale, vale. Era de calentamiento.', 'Te lo dejo en empate. ¿No? Bueno.', 'La batería social, que la tengo baja.', 'Ve tú. Y cuéntame si dan café.'][k], eq: () => { const i = inicialRival() + (nv >= 32 ? 2 : nv >= 16 ? 1 : 0); return [[porNombre(['Miaulín', 'Tormentín', 'Miaultaje', 'Miaultaje'][k]), nv - 1], ...(k > 0 ? [[porNombre(['', 'Quesín', 'Manchegón', 'Curadón'][k]), nv - 1]] : []), ...(k > 1 ? [[porNombre('Dehesón'), nv]] : []), [i, nv]]; } }));
+  mete('valencia', { id: 'espumadera', x: 27, y: 28, dir: 'O', clase: 'rival', n: 'Doña Espumadera', a: { cuerpo: 1, talla: 0, estilo: 1, ropa: 0, pantalon: 3, piel: 1, pelo: 0, peinado: 4, extra: 4 }, si: () => !hecho('espumadera'), premio: 2600, txt: 'Soy la mano derecha de Don Sartén. Nos llevamos todos los huevones de la Albufera, y el flotador también.', fin: '¡Quédate el flotador! De todas formas, me hacía bolsas.', eq: [[porNombre('Quemachón'), 29], [porNombre('Zumazo') - 1, 29], [porNombre('Botijón'), 30], [porNombre('Picantón'), 31]] });
+  const libres = FAMOSOS.filter((n) => !Object.values(LIDERES).some((l) => l.n === n)); let f = 7; for (const id of VIAJABLES) for (const g of zona(id).gente) if (g.famoso && !g.a) { g.n = libres[f % libres.length]; f += 5; }
+  for (const id in ZONAS) redondear(zona(id));
 }
-const musicaZona = () => (z.tipo === 'sala' ? 'votar' : z.def.mus ?? (z.oscuro ? 'apagon' : 'ruta'));
+const REDONDOS = ['arbol', 'pino', 'cipres', 'olivo', 'palmera', 'naranjo', 'penasco', 'farola', 'maceta', 'mata', 'vid', 'sombrilla', 'columna'];
+function redondear(q) { q.redondo ??= new Set(q.objs.filter((o) => !o.mon && !o.mueble && REDONDOS.includes(o.tipo)).map((o) => `${o.x},${o.y}`)); return q; }
+const musicaZona = () => (z.def.mus ?? (z.oscuro ? 'apagon' : 'ruta'));
+const puertaDe = (id, clase) => { const k = Object.keys(zona(id).puertas).find((u) => zona(id).puertas[u].split(':')[0] === clase); return k?.split(',').map(Number); };
+const plaza = (id) => zona(id).plaza ?? (() => { const q = zona(id), s = Object.values(q.salidas)[0], [i, j] = DIR[OPUESTA[s.dir]]; return [s.x + i * 2, s.y + j * 2]; })();
+const origen = () => sitio(P.zona);
+function rotulo() { const l = $('#lugar'); l.innerHTML = `<b>${lim(z.n)}</b>${z.def.lema ? `<small>${lim(z.def.lema)}</small>` : ''}`; l.classList.remove('ve'); void l.offsetWidth; l.classList.add('ve'); }
+function pisarZona(id) { // te has movido a otra zona del mismo mapa
+  z = redondear(zona(id)); P.zona = id; esc.situar(z); if (z.tipo === 'ciudad' && !P.visitadas.includes(id)) P.visitadas.push(id);
+  if (id === 'trescantos' && hecho('fin') && !z.leyenda) z.leyenda = { x: 25, y: 27, id: porNombre('Huevísimo'), niv: 65 };
+  rotulo(); ambientar(true, musicaZona()); guardar(); red.enviar('pos', yoRed()); panel(); cercanas();
+}
+let trayendo = 0;
+async function cercanas() { // carga lo de alrededor y suelta lo que queda lejos
+  if (inter(P.zona)) return; const v = ++trayendo, quiero = [P.zona, ...Object.values(ZONAS[P.zona].sal).map((q) => q[0])]; for (const id of [...esc.zonas.keys()]) if (!quiero.includes(id)) esc.soltar(id);
+  for (const id of quiero) { if (v !== trayendo) return; if (!esc.zonas.has(id)) { await new Promise((k) => setTimeout(k, 60)); if (v !== trayendo) return; await esc.traer(redondear(zona(id)), sitio(id)); esc.cespK = null; } }
+}
 async function entrar(id, x, y, dir, rapido) {
-  const pon = () => {
-    z = zona(id); Object.assign(P, { zona: id, x, y, dir }); paso = null;
-    if (id === 'trescantos' && hecho('fin') && !z.leyenda) z.leyenda = { x: 18, y: 7, id: porNombre('Huevísimo'), niv: 65 };
-    esc.cargar(z, { estado: estadoMundo, aspecto: P.aspecto }); esc.jugador(x, y, dir, 0, z.t[y][x] === '~'); esc.modo = 'mundo';
-    if (z.tipo === 'ciudad' && !P.visitadas.includes(id)) P.visitadas.push(id);
-    const l = $('#lugar'); l.innerHTML = `<b>${lim(z.n)}</b>${z.def.lema ? `<small>${lim(z.def.lema)}</small>` : ''}`; l.classList.remove('ve'); void l.offsetWidth; l.classList.add('ve');
-    ambientar(true, musicaZona()); guardar(); red.enviar('pos', yoRed()); panel();
+  const pon = async () => {
+    if (inter(id) && !inter(P.zona)) P.fuera = [P.zona, P.x, P.y]; if (!inter(id)) { P.fuera = null; for (const k of [...esc.zonas.keys()]) if (inter(k)) esc.soltar(k); }
+    Object.assign(P, { x, y, ang: typeof dir === 'string' ? GIRO[dir] : dir ?? 0, zona: id }); vel.x = vel.y = 0; if (inter(id)) P.veh = null; const q = redondear(zona(id)); if (id === 'trescantos' && hecho('fin') && !q.leyenda) q.leyenda = { x: 25, y: 27, id: porNombre('Huevísimo'), niv: 65 };
+    if (!inter(id)) for (const k of [...esc.zonas.keys()]) if (k !== id && !Object.values(ZONAS[id].sal).some((u) => u[0] === k)) esc.soltar(k);
+    await esc.traer(q, sitio(id), true); esc.modo = 'mundo'; esc.saltoLuz = true; esc.primera = true; if (!inter(id)) { esc.giro = P.ang + Math.PI; } pisarZona(id); if (choque(origen().x + P.x, origen().y + P.y, 0.25)) { const [a, b] = inter(id) ? [z.salidas.S.x, z.h - 2] : plaza(id); P.x = a; P.y = b; } colocar(0);
   };
-  if (rapido) pon(); else await tapa(0.32, pon);
+  if (rapido) await pon(); else await tapa(0.32, pon);
 }
-const yoRed = () => ({ n: P?.nombre, a: P?.aspecto, z: P?.zona, x: P?.x, y: P?.y, d: P?.dir, o: ocupado });
-const enSuZona = () => [...red.gente.values()].filter((g) => g.z === P.zona);
-const alguien = (x, y) => z.gente.find((g) => g.x === x && g.y === y && estadoMundo.visible(g));
-const bloqueado = (x, y) => !libre(z, x, y, hecho('flotador')) || alguien(x, y) || (z.leyenda && !hecho(`ley-${z.id}`) && z.leyenda.x === x && z.leyenda.y === y);
-
+const yoRed = () => ({ n: P?.nombre, a: P?.aspecto, z: P?.zona, x: P?.x, y: P?.y, d: P?.ang, o: ocupado });
+const enSuZona = () => [...red.gente.values()].filter((g) => esc.zonas.has(g.z) && inter(g.z) === inter(P.zona)).map((g) => ({ ...g, x: sitio(g.z).x + g.x, y: sitio(g.z).y + g.y }));
 function panel() {
-  $('#pie').innerHTML = `<span>🏅 ${P.medallas.length}</span><span>💶 ${P.dinero}</span><span>📦 ${Object.keys(OBJETOS).filter((o) => OBJETOS[o].caja).reduce((a, o) => a + (P.bolsa[o] ?? 0), 0)}</span>${red.conectado ? `<span>👥 ${red.gente.size + 1}</span>` : ''}`;
+  esc.acompana(P.equipo.find((h) => h.ps > 0)); $('#bV').hidden = !hecho('bici') && !hecho('coche'); $('#bV').textContent = P.veh === 'coche' ? '🚗' : '🚲'; $('#pie').innerHTML = `<span>🏅 ${P.medallas.length}</span><span>💶 ${P.dinero}</span><span>📦 ${Object.keys(OBJETOS).filter((o) => OBJETOS[o].caja).reduce((a, o) => a + (P.bolsa[o] ?? 0), 0)}</span>${red.conectado ? `<span>👥 ${red.gente.size + 1}</span>` : ''}`;
 }
+// — Movimiento libre —
+const vel = { x: 0, y: 0 }; let andado = 0, avisoPaso = 0, trote = 0;
+function salidaA(id) { const l = Object.keys(z.def.sal ?? {}).find((k) => z.def.sal[k][0] === id); return l ? z.def.sal[l] : null; }
+// ¿Choca un círculo de radio r en ese punto del mundo?
+function choque(gx, gy, r) {
+  const dentro = inter(P.zona), o = origen();
+  for (let y = Math.round(gy - r - 0.5); y <= Math.round(gy + r + 0.5); y++) for (let x = Math.round(gx - r - 0.5); x <= Math.round(gx + r + 0.5); x++) {
+    const id = dentro ? P.zona : zonaEn(x, y), cx = Math.max(x - 0.5, Math.min(x + 0.5, gx)), cy = Math.max(y - 0.5, Math.min(y + 0.5, gy)); if (Math.hypot(gx - cx, gy - cy) >= r) continue;
+    if (!id) return true; const q = zona(id), p = sitio(id), lx = x - p.x, ly = y - p.y, c = q.t[ly]?.[lx]; if (c === undefined) return true;
+    if (id !== P.zona && !dentro) { const s = salidaA(id); if (!s) return true; if (s[2] && P.medallas.length < s[2]) { if (performance.now() - avisoPaso > 3500) { avisoPaso = performance.now(); avisa(s[2] === 9 ? 'Al Teide solo sube quien ha ganado en la Moncloa.' : `Control de carretera: para ir a ${ZONAS[id].n} hacen falta ${s[2]} medallas. Llevas ${P.medallas.length}.`); tocar('timbre'); } return true; } }
+    if (q.sol[ly][lx]) { if (!q.redondo?.has(`${lx},${ly}`) || Math.hypot(gx - x, gy - y) < r + 0.26) return true; }
+    if (c === '~' && (!hecho('flotador') || P.veh)) return true; if (P.veh === 'coche' && c !== 'r') return true;
+  }
+  if (P.veh !== 'coche') for (const g of z.gente) if (estadoMundo.visible(g) && Math.hypot(gx - o.x - g.x, gy - o.y - g.y) < r + 0.24) return true;
+  const l = z.leyenda; return !!l && !hecho(`ley-${z.id}`) && Math.hypot(gx - o.x - l.x, gy - o.y - l.y) < r + 0.7;
+}
+const enAgua = () => z.t[Math.round(P.y)]?.[Math.round(P.x)] === '~';
+function colocar(anda) { const o = origen(); esc.jugador(o.x + P.x, o.y + P.y, P.ang, anda, { nada: enAgua(), veh: P.veh }); }
 function mover(dt) {
-  if (paso) {
-    paso.k += dt * (corre ? 8 : 5.2); const k = Math.min(1, paso.k);
-    esc.jugador(paso.x0 + (P.x - paso.x0) * k, paso.y0 + (P.y - paso.y0) * k, P.dir, corre ? 1 : 0.75, z.t[P.y][P.x] === '~');
-    if (paso.k >= 1) { paso = null; pisar(); if (!paso && !ocupado) andar(); }
-    return;
-  }
-  if (!ocupado) andar(); else esc.jugador(P.x, P.y, P.dir, 0, z.t[P.y]?.[P.x] === '~');
+  const r = ocupado ? null : mandos.rumbo(), g = z.tipo === 'sala' ? 0 : esc.giro, c = Math.cos(g), s = Math.sin(g), nada = enAgua();
+  let tx = 0, ty = 0; const punta = nada ? 3.4 : P.veh === 'coche' ? 13 : P.veh === 'bici' ? 7.6 : corre ? 5.6 : 3.5;
+  if (r) { tx = (r.x * c + r.z * s) * punta; ty = (-r.x * s + r.z * c) * punta; }
+  if (P.veh === 'coche') { const v0 = Math.hypot(vel.x, vel.y), v1 = Math.hypot(tx, ty); let a = P.ang; if (r) { let d = Math.atan2(tx, ty) - a; d = Math.atan2(Math.sin(d), Math.cos(d)); if (v0 < 1.2 && Math.abs(d) > 2.2) a += d; else a += Math.max(-dt * 3.4, Math.min(dt * 3.4, d)); } const v = v0 + (v1 - v0) * Math.min(1, dt * (r ? 1.1 : 2.4)); vel.x = Math.sin(a) * v; vel.y = Math.cos(a) * v; P.ang = a; } else { const k = Math.min(1, dt * (P.veh ? 4 : 11)); vel.x += (tx - vel.x) * k; vel.y += (ty - vel.y) * k; }
+  const v = Math.hypot(vel.x, vel.y);
+  if (v > 0.06) {
+    const o = origen(), rad = P.veh === 'coche' ? 0.42 : 0.25; let gx = o.x + P.x, gy = o.y + P.y; const n = Math.ceil((v * dt) / 0.2), dx = (vel.x * dt) / n, dy = (vel.y * dt) / n; let mx = 0;
+    const atrapado = choque(gx, gy, rad);
+    for (let k = 0; k < n; k++) { if (atrapado || !choque(gx + dx, gy, rad)) { gx += dx; mx = 1; } else vel.x *= 0.4; if (atrapado || !choque(gx, gy + dy, rad)) { gy += dy; mx = 1; } else vel.y *= 0.4; }
+    if (P.veh !== 'coche' && r) P.ang = Math.atan2(vel.x * 0.001 + tx, vel.y * 0.001 + ty);
+    const m = Math.hypot(gx - o.x - P.x, gy - o.y - P.y); P.x = gx - o.x; P.y = gy - o.y; andado += m; trote += m; if (trote > 1.1 && !P.veh && !nada) { trote = 0; tocar('paso'); }
+    if (!inter(P.zona)) { const id = zonaEn(gx, gy); if (id && id !== P.zona) { const q = sitio(id); P.x = gx - q.x; P.y = gy - q.y; pisarZona(id); } }
+    colocar(mx ? Math.min(1, v / 5) : 0);
+    if (andado > 0.5 && !ocupado) { const a = andado; andado = 0; pisar(a); }
+  } else colocar(0);
+  if (ocupado || !r) return;
+  // puertas: basta con caminar hacia ellas
+  if (inter(P.zona)) { if (P.y > z.h - 1.4 && ty > 0) salirDentro(); return; }
+  if (ty < -0.5 && !P.veh) { const x = Math.round(P.x), y = Math.round(P.y - 0.72), q = z.puertas[`${x},${y}`]; if (q && Math.abs(P.x - x) < 0.5) abrirPuerta(q); }
+  // la cámara se va poniendo detrás sola
+  if (z.tipo !== 'sala' && performance.now() - (esc.tocada ?? 0) > 1400) { let d = P.ang + Math.PI - esc.giro; d = Math.atan2(Math.sin(d), Math.cos(d)); esc.giro += Math.sin(d) * dt * (P.veh === 'coche' ? 1.9 : 0.75) * (v / punta); }
 }
-let quieto = 0;
-function andar() {
-  const r = mandos.rumbo();
-  if (!r) { esc.jugador(P.x, P.y, P.dir, 0, z.t[P.y][P.x] === '~'); quieto = 0; return; }
-  const d = Math.abs(r.x) > Math.abs(r.z) ? (r.x > 0 ? 'E' : 'O') : r.z > 0 ? 'S' : 'N';
-  if (d !== P.dir && !quieto) { P.dir = d; quieto = performance.now(); esc.jugador(P.x, P.y, d, 0, z.t[P.y][P.x] === '~'); return; }
-  if (quieto && performance.now() - quieto < 70) return;
-  quieto = 1; P.dir = d;
-  const x = P.x + DIR[d][0], y = P.y + DIR[d][1];
-  if (!z.dentro(x, y)) { const l = Object.keys(z.salidas).find((k) => z.salidas[k].dir === d && Math.abs(z.salidas[k].x - P.x) + Math.abs(z.salidas[k].y - P.y) <= 2); if (l) salir(l); return; }
-  const puerta = z.puertas[`${x},${y}`]; if (puerta && d === 'N') { abrirPuerta(puerta, x, y); return; }
-  if (bloqueado(x, y)) { esc.jugador(P.x, P.y, d, 0, z.t[P.y][P.x] === '~'); return; }
-  paso = { x0: P.x, y0: P.y, k: 0 }; P.x = x; P.y = y; red.enviar('pos', yoRed());
-}
-async function salir(l) {
-  ocupado = true;
-  if (z.tipo === 'sala') { const c = zona(z.ciudad), k = Object.keys(c.puertas).find((q) => c.puertas[q] === (z.ciudad === 'moncloa' ? 'moncloa' : 'gimnasio')), id = z.ciudad === 'moncloa' ? 'madrid' : z.ciudad, m = zona(id), q = k ?? Object.keys(m.puertas).find((u) => m.puertas[u] === 'moncloa'), [x, y] = q.split(',').map(Number); await entrar(id, x, y + 1, 'S'); ocupado = false; return; }
-  const [a, b, r] = z.def.sal[l];
-  if (r && P.medallas.length < r) { await di(r === 9 ? 'El ferri a Tenerife solo lleva a quien ha ganado en la Moncloa.' : `La Guardia de Tráfico te da el alto: para seguir hacia ${ZONAS[a].n} hacen falta ${r} medalla${r > 1 ? 's' : ''}. Llevas ${P.medallas.length}.`, 'Control de carretera'); ocupado = false; return; }
-  const s = zona(a).salidas[b], [i, j] = DIR[OPUESTA[s.dir]]; await entrar(a, s.x + i, s.y + j, OPUESTA[s.dir]); ocupado = false;
-}
-function pisar() {
-  P.pasos++; if (P.repele) { P.repele--; if (!P.repele) avisa('La colonia se ha evaporado.'); }
-  const t = z.tesoros.find((q) => q.x === P.x && q.y === P.y && !hecho(q.id));
+async function salirDentro() { if (ocupado) return; ocupado = true; const [a, x, y] = P.fuera ?? [z.ciudad === 'moncloa' ? 'madrid' : z.ciudad, ...plaza(z.ciudad === 'moncloa' ? 'madrid' : z.ciudad)]; tocar('timbre'); await entrar(a, x, y, 'S'); ocupado = false; }
+let acum = 0;
+function pisar(m) {
+  P.pasos += m; if (P.repele) { P.repele = Math.max(0, P.repele - m); if (!P.repele) avisa('La colonia se ha evaporado.'); }
+  const t = z.tesoros.find((q) => Math.hypot(q.x - P.x, q.y - P.y) < 0.85 && !hecho(q.id));
   if (t) { P.hechos[t.id] = 1; esc.coger(t.id); dar(t.o, t.q); tocar('nivel'); avisa(`Has encontrado ${t.q} × ${OBJETOS[t.o].n} ${OBJETOS[t.o].i}`); panel(); }
-  if (red.conectado && P.pasos % 2 === 0) red.enviar('pos', yoRed());
-  for (const g of z.gente) { // quien te ve, te reta
+  acum += m; if (red.conectado) red.enviar('pos', yoRed());
+  if (P.veh !== 'coche') for (const g of z.gente) { // quien te ve, te reta
     if (!['rival', 'banda', 'jefe'].includes(g.clase) || hecho(g.id) || !estadoMundo.visible(g)) continue;
-    const [i, j] = DIR[g.dir]; for (let k = 1; k <= 4; k++) { const x = g.x + i * k, y = g.y + j * k; if (x === P.x && y === P.y) { retar(g, k - 1); return; } if (!z.dentro(x, y) || z.sol[y][x] || alguien(x, y)) break; }
+    const [i, j] = DIR[g.dir], a = (P.x - g.x) * i + (P.y - g.y) * j, b = Math.abs((P.x - g.x) * j) + Math.abs((P.y - g.y) * i); if (a > 0 && a < 4.4 && b < 0.75) { retar(g); return; }
   }
-  const c = z.t[P.y][P.x], agua = c === '~', hay = agua ? z.enAgua : z.salvajes;
-  if (!hay || !(agua || c === ',' || (z.oscuro && c !== '.') || (z.bio === 'volcan' && c === 'v')) || P.repele) return;
-  if (Math.random() < (agua || z.oscuro ? 0.06 : 0.11)) { let s = Math.random() * hay.reduce((a, q) => a + q[1], 0), id = hay[0][0]; for (const [q, p] of hay) { s -= p; if (s <= 0) { id = q; break; } } const [a, b] = z.def.nv; combateSalvaje(crear(id, a + Math.floor(Math.random() * (b - a + 1)))); }
+  if (P.veh === 'coche') return; const c = z.t[Math.round(P.y)]?.[Math.round(P.x)], agua = c === '~', hay = agua ? z.enAgua : z.salvajes;
+  if (!hay || z.tipo === 'sala' || !(agua || c === ',' || (z.oscuro && c !== '.') || (z.bio === 'volcan' && c === 'v')) || P.repele || acum < 3) return;
+  if (Math.random() < m * (agua || z.oscuro ? 0.055 : 0.1)) { acum = 0; let s = Math.random() * hay.reduce((a, q) => a + q[1], 0), id = hay[0][0]; for (const [q, p] of hay) { s -= p; if (s <= 0) { id = q; break; } } const [a, b] = z.def.nv; combateSalvaje(crear(id, a + Math.floor(Math.random() * (b - a + 1)))); }
 }
 async function accion() {
-  if (ocupado || paso) return;
-  const x = P.x + DIR[P.dir][0], y = P.y + DIR[P.dir][1];
-  const amigo = enSuZona().find((g) => (g.x === x && g.y === y) || (g.x === P.x && g.y === P.y)); if (amigo) { conAmigo(amigo); return; }
-  const p = z.puertas[`${x},${y}`]; if (p) { abrirPuerta(p, x, y); return; }
-  if (z.leyenda && !hecho(`ley-${z.id}`) && z.leyenda.x === x && z.leyenda.y === y) { legendario(); return; }
-  const g = alguien(x, y); if (!g) { if (z.t[y]?.[x] === '~' && !hecho('flotador')) { ocupado = true; await di('El agua está buenísima, pero sin flotador no te metes.'); ocupado = false; } return; }
-  esc.mirar(g.id, OPUESTA[P.dir]);
-  if (['rival', 'banda', 'jefe'].includes(g.clase) && !hecho(g.id)) { retar(g, 0); return; }
-  ocupado = true;
-  if (g.clase === 'lider') await hablarLider(g);
-  else if (g.famoso) { const f = decir(g.n); await di(f.gesto ? `${g.n} ${f.texto}.` : `«${f.texto}»`, f.gesto ? '' : g.n, { gesto: f.gesto }); } else await di(['rival', 'banda'].includes(g.clase) ? g.fin : g.txt, g.n);
-  ocupado = false;
+  if (ocupado) return; const o = origen(), fx = Math.sin(P.ang), fy = Math.cos(P.ang), cerca = (x, y, d) => { const a = x - P.x, b = y - P.y, l = Math.hypot(a, b); return l < d && (l < 0.7 || (a * fx + b * fy) / l > 0.25) ? l : 99; };
+  const amigo = enSuZona().find((g) => cerca(g.x - o.x, g.y - o.y, 1.8) < 99); if (amigo) { conAmigo(amigo); return; }
+  const g = z.gente.filter((q) => estadoMundo.visible(q)).map((q) => [cerca(q.x, q.y, q.oficio ? 2.7 : 1.7), q]).sort((a, b) => a[0] - b[0])[0];
+  if (z.leyenda && !hecho(`ley-${z.id}`) && cerca(z.leyenda.x, z.leyenda.y, 2.6) < 99) { legendario(); return; }
+  if (!g || g[0] > 90) { const k = Object.keys(z.puertas).find((u) => { const [x, y] = u.split(',').map(Number); return Math.hypot(x - P.x, y - P.y) < 1.7; }); if (k) { abrirPuerta(z.puertas[k]); return; } const x = Math.round(P.x + fx), y = Math.round(P.y + fy); if (z.t[y]?.[x] === '~' && !hecho('flotador')) { ocupado = true; await di('El agua está buenísima, pero sin flotador no te metes.'); ocupado = false; } return; }
+  await hablar(g[1]);
 }
-async function abrirPuerta(q, x, y) {
-  if (ocupado) return; ocupado = true; P.dir = 'N';
-  if (q === 'bar') { await di('¡Menú del día! Siéntate, que a los huevones los apaño yo en un momento.', 'Bar Manolo'); await tapa(0.4, async () => { curar(); tocar('curar'); await espera(700); }); P.bar = [P.zona, x, y + 1]; await di('Listo. Tu equipo está como nuevo. A la casa invito yo.', 'Bar Manolo'); const k = await elige('Bar Manolo', ['📦 Cambiar huevones del almacén', 'Salir']); if (k === 0) await almacen(); } else if (q === 'tienda') await tienda();
-  else if (q === 'metro') await viajar();
-  else if (q === 'laboratorio') { await di(`Llevas ${P.cogidos.length} huevones distintos de ${ESPECIES.length - 1}. ${P.cogidos.length < 20 ? 'Es un comienzo.' : P.cogidos.length < 60 ? '¡Vas embalado!' : '¡Esto ya es una colección de museo!'}`, 'Profesora Yema'); for (const [n, o, q2] of [[10, 'mudanza', 10], [30, 'fuerte', 10], [60, 'navidad', 1], [100, 'navidad', 3]]) if (P.cogidos.length >= n && !hecho(`dex${n}`)) { P.hechos[`dex${n}`] = 1; dar(o, q2); await di(`Por llegar a ${n}, toma: ${q2} × ${OBJETOS[o].n}.`, 'Profesora Yema'); } } else if (q === 'gimnasio') { await entrar(`gim-${P.zona}`, 7, 16, 'N'); } else if (q === 'moncloa') { if (P.medallas.length < 8) await di(`Para entrar en el gimnasio final hacen falta las 8 medallas. Llevas ${P.medallas.length}.`, 'Seguridad de la Moncloa'); else await entrar('gim-moncloa', 7, 16, 'N'); }
+async function hablar(g) {
+  const a = Math.atan2(P.x - g.x, P.y - g.y); esc.mirar(g.id, a); P.ang = a + Math.PI;
+  if (['rival', 'banda', 'jefe'].includes(g.clase) && !hecho(g.id)) { retar(g); return; }
+  ocupado = true;
+  if (g.clase === 'lider') await hablarLider(g); else if (g.oficio) await OFICIO[g.oficio](g);
+  else if (g.famoso) { const f = decir(g.n); await di(f.gesto ? `${g.n} ${f.texto}.` : `«${f.texto}»`, f.gesto ? '' : g.n, { gesto: f.gesto }); } else await di(['rival', 'banda'].includes(g.clase) ? g.fin : g.txt, g.n);
+  if (g.regalo && !hecho(`reg-${g.id}`)) { P.hechos[`reg-${g.id}`] = 1; dar(g.regalo); tocar('nivel'); await di(`Toma, llévate esto, que a mí no me hace falta: ${OBJETOS[g.regalo].n} ${OBJETOS[g.regalo].i}.`, g.n); }
   ocupado = false; guardar(); panel();
 }
+const OFICIO = {
+  async curar(g) { await di(`${z.n}, buenas. Siéntese, que a los huevones los vemos ahora mismo. Con la tarjeta sanitaria no se paga nada.`, g.n); $('#cine').hidden = false; $('#cine').innerHTML = `<div class="cura">${P.equipo.map((h) => `<img src="${retrato(h.id, h.bri)}" alt="">`).join('')}</div><p>Radiografía, tirita y caldito…</p>`; for (let k = 0; k < 3; k++) { tocar('curar'); await espera(620); } curar(); $('#cine').hidden = true; P.bar = [...(P.fuera ?? [z.ciudad, ...plaza(z.ciudad)])]; panel(); await di('Alta médica. Están como nuevos.', g.n); if (await elige(z.n, ['📦 Cambiar huevones del almacén', 'Salir']) === 0) await almacen(); },
+  async vender(g) { await tienda(g); },
+  async motor(g) { const l = [['bici', '🚲 Bici de paseo', 1800, 'Va por todas partes y el doble de rápido.'], ['coche', '🚗 Utilitario de segunda mano', 9000, 'Solo por asfalto. Ni un salvaje ni un pesado te para.']]; for (;;) { const k = await elige(`${g.n} · 💶 ${P.dinero}`, l.map(([q, n, p, d]) => ({ t: `<span><b>${n}</b><br><small>${d}</small></span><strong>${hecho(q) ? 'Tuyo' : `${p} €`}</strong>`, no: hecho(q) || P.dinero < p, c: 'hue' })), { clase: 'lista' }); if (k < 0) return; P.dinero -= l[k][2]; P.hechos[l[k][0]] = 1; tocar('medalla'); panel(); await di(`${l[k][1].slice(3)}: tuyo. Pulsa V o el botón del vehículo para subirte.`, g.n); } },
+  async puerto(g) { await pasaje(g, 'puerto', 350, '⛴️'); }, async aeropuerto(g) { await pasaje(g, 'aero', 700, '✈️'); },
+  async laboratorio() { await di(`Llevas ${P.cogidos.length} huevones distintos de ${ESPECIES.length - 1}. ${P.cogidos.length < 20 ? 'Es un comienzo.' : P.cogidos.length < 60 ? '¡Vas embalado!' : '¡Esto ya es una colección de museo!'}`, 'Ayudante Leo'); for (const [n, o, q2] of [[10, 'mudanza', 10], [30, 'fuerte', 10], [60, 'navidad', 1], [100, 'navidad', 3]]) if (P.cogidos.length >= n && !hecho(`dex${n}`)) { P.hechos[`dex${n}`] = 1; dar(o, q2); await di(`Por llegar a ${n}, toma: ${q2} × ${OBJETOS[o].n}.`, 'Ayudante Leo'); } },
+};
+async function pasaje(g, k, precio, i) { const l = ZONAS[z.ciudad][k]; await di(k === 'aero' ? '¿Destino? Las cajas de huevones van en cabina, faltaría más.' : 'El barco sale en cuanto subas. ¿A dónde?', g.n); const n = await elige(`Salidas · 💶 ${P.dinero}`, l.map((q) => ({ t: `<span>${i} <b>${ZONAS[q].n}</b></span><strong>${precio} €</strong>`, no: P.dinero < precio, c: 'hue' }))); if (n < 0) return; P.dinero -= precio; await viaje(k === 'aero' ? 'avion' : 'ferri', z.ciudad, l[n]); }
+async function viaje(medio, de, a) {
+  ocupado = true; saltar = false; $('#hud').hidden = true; ambientar(true, medio === 'metro' ? 'espera' : 'viaje');
+  const dice = (s) => { $('#cine').hidden = false; $('#cine').innerHTML = `<p>${lim(s)}</p><button id="salta">Saltar ▸</button>`; $('#salta').onclick = (e) => { e.stopPropagation(); saltar = true; for (const q of esc.anims) q.t = q.d; }; }, q = { de: ZONAS[de].n, a: ZONAS[a].n, aspecto: P.aspecto, dice, son: tocar, sigue: () => !saltar };
+  await tapa(0.3, async () => {}); await (medio === 'metro' ? metro : medio === 'avion' ? vuelo : travesia)(esc, q);
+  $('#cine').hidden = true; saltar = false; await tapa(0.35, async () => { esc.volver(); const p = medio === 'metro' ? plaza(a) : puertaDe(a, medio === 'avion' ? 'aeropuerto' : 'puerto').map((v, k) => v + k); await entrar(a, ...p, 'S', true); }); $('#hud').hidden = false; ocupado = false;
+}
+async function abrirPuerta(q) {
+  if (ocupado) return; ocupado = true; const [c, k] = q.split(':'); vel.x = vel.y = 0;
+  if (c === 'metro') await viajar(); else if (c === 'moncloa' && P.medallas.length < 8) await di(`Para entrar en el gimnasio final hacen falta las 8 medallas. Llevas ${P.medallas.length}.`, 'Seguridad de la Moncloa'); else { tocar('timbre'); const id = c === 'gimnasio' ? `gim-${P.zona}` : c === 'moncloa' ? 'gim-moncloa' : `int:${P.zona}:${c}:${k}`, d = zona(id); P.y = Math.max(P.y, Math.round(P.y)); await entrar(id, d.salidas.S.x, d.h - 2, 'N'); }
+  ocupado = false; guardar(); panel();
+}
+function vehiculo() { if (!P || ocupado || inter(P.zona)) return; if (enAgua()) { avisa('Aquí, a nado.'); return; } const o = origen(), l = [null, ...(hecho('bici') ? ['bici'] : []), ...(hecho('coche') ? ['coche'] : [])], a = P.veh; let k = (l.indexOf(a) + 1) % l.length; P.veh = l[k]; if (P.veh === 'coche' && choque(o.x + P.x, o.y + P.y, 0.42)) { P.veh = null; if (a === 'bici' || !hecho('bici')) avisa('El coche, solo por la calzada: ponte sobre el asfalto.'); else P.veh = 'bici'; } if (P.veh === 'coche') tocar('arranca'); else if (P.veh) tocar('timbre'); panel(); colocar(0); }
 const curar = () => { for (const h of P.equipo) { h.ps = stat(h, 0); h.est = null; for (const a of h.ats) a.pp = ATAQUES[a.a].pp; } };
-async function tienda() {
-  const n = P.medallas.length, l = ['carton', 'croqueta', 'manzanilla', 'colonia', ...(n >= 1 ? ['mudanza', 'cafe'] : []), ...(n >= 2 ? ['tortilla'] : []), ...(n >= 4 ? ['fuerte'] : []), ...(n >= 5 ? ['cocido'] : [])];
+async function tienda(g) {
+  const n = P.medallas.length, sec = await elige(`${z.n}`, ['📦 Cajas y comida', '📼 Vídeos de ataques', '🎽 Objetos para llevar puestos']); if (sec < 0) return; void g;
+  const l = sec === 1 ? Object.keys(OBJETOS).filter((o) => OBJETOS[o].mt && OBJETOS[o].p <= 1500 + n * 700) : sec === 2 ? Object.keys(OBJETOS).filter((o) => OBJETOS[o].lleva) : ['carton', 'croqueta', 'manzanilla', 'colonia', ...(n >= 1 ? ['mudanza', 'cafe'] : []), ...(n >= 2 ? ['tortilla'] : []), ...(n >= 4 ? ['fuerte'] : []), ...(n >= 5 ? ['cocido'] : [])];
   for (;;) { const k = await elige(`Ultramarinos · 💶 ${P.dinero}`, l.map((o) => ({ t: `<span class="ic">${OBJETOS[o].i}</span><span><b>${OBJETOS[o].n}</b> <small>(tienes ${P.bolsa[o] ?? 0})</small><br><small>${OBJETOS[o].d}</small></span><strong>${OBJETOS[o].p} €</strong>`, no: P.dinero < OBJETOS[o].p, c: 'hue' })), { clase: 'lista' }); if (k < 0) return; const o = l[k], m = Math.min(10, Math.floor(P.dinero / OBJETOS[o].p)), c = m > 1 ? await elige(`¿Cuántas? ${OBJETOS[o].n}`, [1, ...(m >= 5 ? [5] : []), ...(m > 1 && m !== 5 ? [m] : [])].map(String)) : 0; if (c < 0) continue; const q = m > 1 ? [1, ...(m >= 5 ? [5] : []), ...(m !== 5 ? [m] : [])][c] : 1; P.dinero -= q * OBJETOS[o].p; dar(o, q); tocar('nivel'); panel(); }
 }
-async function viajar() { const l = P.visitadas.filter((q) => q !== P.zona); if (!l.length) { await di('Solo conoces esta parada. Vuelve cuando hayas visto mundo.', 'Metro'); return; } const k = await elige('¿A dónde vamos?', l.map((q) => `🚇 ${ZONAS[q].n}`)); if (k >= 0) { const q = zona(l[k]), m = Object.keys(q.puertas).find((u) => q.puertas[u] === 'metro').split(',').map(Number); await entrar(l[k], m[0], m[1] + 1, 'S'); } }
+async function viajar() { const l = P.visitadas.filter((q) => q !== P.zona && ZONAS[q]); if (!l.length) { await di('Solo conoces esta parada. Vuelve cuando hayas visto mundo.', 'Metro'); return; } const isla = (q) => ['palma', 'laspalmas', 'santacruz'].includes(q), v = l.filter((q) => !isla(q) && !isla(P.zona)); if (!v.length) { await di('Este metro no cruza el mar. Prueba en el puerto o en el aeropuerto.', 'Metro'); return; } const k = await elige('¿A dónde vamos?', v.map((q) => `🚇 ${ZONAS[q].n}`)); if (k >= 0) await viaje('metro', P.zona, v[k]); }
 async function almacen() { for (;;) { const k = await elige(`Almacén · ${P.almacen.length} huevones`, [{ t: '⬇️ Guardar uno del equipo', no: P.equipo.length < 2 }, ...P.almacen.map((h) => ({ t: ficha(h), c: 'hue' }))], { clase: 'lista' }); if (k < 0) return; if (k === 0) { const i = await elegirHuevon('¿Cuál se queda?'); if (i >= 0 && P.equipo.some((h, j) => j !== i && h.ps > 0)) P.almacen.push(...P.equipo.splice(i, 1)); } else if (P.equipo.length < 6) P.equipo.push(...P.almacen.splice(k - 1, 1)); else { const i = await elegirHuevon('Equipo lleno. ¿Por cuál lo cambias?'); if (i >= 0) { const s = P.equipo[i]; P.equipo[i] = P.almacen[k - 1]; P.almacen[k - 1] = s; } } } }
 
 // ————— Combates —————
@@ -244,19 +296,19 @@ async function pelear(b, { listo = 0.5, ent } = {}) {
   return r;
 }
 async function acabarCombate(r) {
-  if (r === 'pierde') { ambientar(true, 'pierde'); const m = Math.min(P.dinero, 100 + P.medallas.length * 120); P.dinero -= m; await linea('Te has quedado sin huevones en pie…', 1500); $('#combate').hidden = true; await tapa(0.6, async () => { curar(); esc.volver(); $('#hud').hidden = false; await entrar(...P.bar, 'S', true); }); await di(`Te han traído al bar. La cuenta: ${m} €. El equipo ya está recuperado.`, 'Bar Manolo'); } else await evoluciones();
+  if (r === 'pierde') { ambientar(true, 'pierde'); const m = Math.min(P.dinero, 100 + P.medallas.length * 120); P.dinero -= m; await linea('Te has quedado sin huevones en pie…', 1500); $('#combate').hidden = true; await tapa(0.6, async () => { curar(); esc.volver(); $('#hud').hidden = false; const b = P.bar ?? (() => { const c = P.visitadas.at(-1), h = puertaDe(c, 'hospital'); return [c, h[0], h[1] + 1]; })(); await entrar(...b, 'S', true); }); await di(`Una ambulancia te ha traído al hospital. En el taxi de los huevones se han ido ${m} €. El equipo ya está recuperado.`, HOSPITAL[P.zona] ?? 'Urgencias'); } else await evoluciones();
   $('#combate').hidden = true; $('#hud').hidden = false; if (esc.arena) await tapa(0.3, () => esc.volver()); ambientar(true, musicaZona()); guardar(); panel(); red.enviar('pos', yoRed());
 }
 async function evoluciones() { for (const h of P.equipo) { const a = evoluciona(h); if (!a || h.ps <= 0) continue; $('#combate').hidden = true; esc.panel = 0; const n = nombreDe(h), de = { ...h }; $('#cine').hidden = false; $('#cine').innerHTML = `<p>¡Anda! ${lim(n)} está cambiando…</p>`; ambientar(true, 'intro'); await esc.evoluciona(z, de, { ...h, id: a }, () => tocar('captura')); evolucionar(h, a); visto(a, true); $('#cine').innerHTML = `<p>¡${lim(n)} ha evolucionado a <b>${ESPECIES[a].n}</b>!</p>`; await espera(2400); $('#cine').hidden = true; } }
 async function combateSalvaje(h, leyenda) {
-  ocupado = true; paso = null; red.enviar('pos', yoRed()); await rayas(); const b = prepararCombate({ rival: [h], tipo: 'salvaje', nombre: 'El salvaje', musica: leyenda ? 'lider' : 'batalla' }); $('#negro').className = '';
+  ocupado = true; vel.x = vel.y = 0; if (P.veh) { P.veh = null; } red.enviar('pos', yoRed()); await rayas(); const b = prepararCombate({ rival: [h], tipo: 'salvaje', nombre: 'El salvaje', musica: leyenda ? 'lider' : 'batalla' }); $('#negro').className = '';
   const r = await pelear(b, { listo: leyenda ? 0.85 : 0.35 });
   if (r === 'captura') { const nuevo = !P.cogidos.includes(h.id); visto(h.id, true); await linea(`¡Toma ya! ${ESPECIES[h.id].n} está en la caja.`, 1300); if (nuevo) { $('#ventana').className = ''; await elige(`${ESPECIES[h.id].n} · N.º ${h.id}`, [{ html: `<div class="alta"><img src="${retrato(h.id, h.bri)}" alt=""><div>${chapa(ESPECIES[h.id].tipo)}<p>${ESPECIES[h.id].txt}</p></div></div>` }, 'Apuntar en la Huevoteca'], { cierra: false }); } if (P.equipo.length < 6) P.equipo.push(h); else { P.almacen.push(h); avisa(`${ESPECIES[h.id].n} va al almacén del bar.`); } }
   await acabarCombate(r); ocupado = false; return r;
 }
-async function retar(g, dist) {
-  ocupado = true; paso = null; tocar('susto'); await esc.exclama(g.id);
-  if (dist > 0) { const [i, j] = DIR[g.dir]; g.x0 ??= g.x; g.y0 ??= g.y; const x = g.x + i * dist, y = g.y + j * dist; await esc.andarGente(g.id, x, y, dist * 0.24); g.x = x; g.y = y; P.dir = OPUESTA[g.dir]; }
+async function retar(g) {
+  ocupado = true; vel.x = vel.y = 0; P.veh = null; tocar('susto'); const d = Math.hypot(P.x - g.x, P.y - g.y) || 1; P.ang = Math.atan2(g.x - P.x, g.y - P.y); esc.mirar(g.id, P.ang + Math.PI); await esc.exclama(g.id);
+  if (d > 1.4) { const x = P.x + ((g.x - P.x) / d) * 1.25, y = P.y + ((g.y - P.y) / d) * 1.25; await esc.andarGente(g.id, x, y, (d - 1.25) * 0.25); g.x = x; g.y = y; }
   await di(g.txt, g.n); if (g.clase === 'jefe') await splash('Don Sartén', 'Jefe de la Banda de la Sartén', '«¡Con cebolla y sin discusión!»', 'brasa');
   const eq = (typeof g.eq === 'function' ? g.eq() : g.eq).map(([id, n]) => crear(id, n));
   await rayas(); const jefe = g.clase === 'jefe' || g.id === 'espumadera', b = prepararCombate({ rival: eq, tipo: 'rival', nombre: g.n, aspectoR: estadoMundo.aspecto(g), musica: jefe || g.n === 'Nando' ? 'lider' : 'batalla' }); $('#negro').className = '';
@@ -280,13 +332,13 @@ async function hablarLider(g) {
   if (r === 'gana') { ambientar(true, 'gana'); await linea(`¡Has ganado a ${l.n}!`, 1500); }
   await acabarCombate(r); if (r !== 'gana') return;
   await di(l.fin, '', { gesto: true });
-  if (!ya) { P.medallas.push(g.lider); const pr = 800 + P.medallas.length * 500; P.dinero += pr; dar(P.medallas.length < 4 ? 'mudanza' : 'fuerte', 5); dar('bombon', 1); await medalla(l, pr); panel(); guardar(); if (P.medallas.length === 1) await di('Con una medalla ya puedes coger la A-6 hacia Ávila, al oeste de Madrid.', 'Nando, por WhatsApp'); if (P.medallas.length === 4) await di('¡Cuatro! Te abren la A-3 a Valencia y la A-2 a Zaragoza. Dicen que la Banda está liándola en la playa.', 'Nando, por WhatsApp'); if (P.medallas.length === 5) await di('La A-4 a Sevilla está abierta. Lleva agua.', 'Nando, por WhatsApp'); if (P.medallas.length === 6) await di('Sube a León y sigue hasta Galicia. En Ribadeo se acaba la carretera: harás falta flotador.', 'Nando, por WhatsApp'); if (P.medallas.length === 8) await di('¡OCHO! La Moncloa te espera en Madrid. Y ojo: han visto a Don Sartén entrando por la cocina.', 'Nando, por WhatsApp'); if (fin) await finalAventura(); }
+  if (!ya) { P.medallas.push(g.lider); const pr = 800 + P.medallas.length * 500; P.dinero += pr; dar(P.medallas.length < 4 ? 'mudanza' : 'fuerte', 5); dar('bombon', 1); const vid = { brasa: ['barbacoa', 'solazo'], marea: ['tobogan', 'marejada'], huerta: ['injerto', 'olivazo'], chispa: ['wifi', 'altatension'], roca: ['terrazo', 'meteorito'], comun: ['testarazo', 'testarazo'] }[l.tipo][P.medallas.length > 4 ? 1 : 0]; dar(`mt_${vid}`); avisa(`Además: ${OBJETOS[`mt_${vid}`].n} 📼`); await medalla(l, pr); panel(); guardar(); if (P.medallas.length === 1) await di('Con una medalla ya puedes coger la A-6 hacia Ávila, al oeste de Madrid.', 'Nando, por WhatsApp'); if (P.medallas.length === 4) await di('¡Cuatro! Te abren la A-3 a Valencia y la A-2 a Zaragoza. Dicen que la Banda está liándola en la playa.', 'Nando, por WhatsApp'); if (P.medallas.length === 5) await di('La A-4 a Sevilla está abierta. Lleva agua.', 'Nando, por WhatsApp'); if (P.medallas.length === 6) await di('Sube a León y sigue hasta Galicia. En Ribadeo se acaba la carretera: harás falta flotador.', 'Nando, por WhatsApp'); if (P.medallas.length === 8) await di('¡OCHO! La Moncloa te espera en Madrid. Y ojo: han visto a Don Sartén entrando por la cocina.', 'Nando, por WhatsApp'); if (fin) await finalAventura(); }
 }
 async function medalla(l, pr) { tocar('medalla'); const s = $('#splash'); s.style.setProperty('--c', '#e6b445'); s.innerHTML = `<div class="med"><i>🏅</i><h2>${l.medalla}</h2><p>+${pr} € · 5 cajas · 1 bombón de nivel</p></div>`; s.hidden = false; void s.offsetWidth; s.classList.add('ve'); await espera(1200); await new Promise((ok) => { sigue = () => { sigue = null; ok(); }; s.onclick = () => sigue?.(); setTimeout(() => sigue?.(), 5000 * prisa); }); s.classList.remove('ve'); await espera(250); s.hidden = true; }
 async function legendario() {
   const l = z.leyenda; ocupado = true; ambientar(true, 'intro'); $('#cine').hidden = false; $('#cine').innerHTML = `<p>${ESPECIES[l.id].txt}</p>`; tocar('pafo'); vibrar([80, 60, 160]);
-  const m = esc.ley, s = m.scale.x; esc.cineMundo = true; const c0 = esc.camara.position.clone(), p = m.position; await esc.anima(3.2, (k) => { const e = k * k * (3 - 2 * k); esc.camara.position.set(c0.x + (p.x + 2.4 - c0.x) * e, c0.y + (2.2 - c0.y) * e, c0.z + (p.z + 6 - c0.z) * e); esc.camara.lookAt(p.x, 1.4, p.z); m.scale.setScalar(s * (1 + Math.sin(k * 26) * 0.03)); }); await espera(900); $('#cine').hidden = true; esc.cineMundo = false;
-  const r = await combateSalvaje(crear(l.id, l.niv), true); if (r === 'captura' || r === 'gana') { if (r === 'captura') { P.hechos[`ley-${z.id}`] = 1; if (esc.ley) { esc.mundo.remove(esc.ley); esc.ley = null; } } else await di('El legendario se ha retirado a descansar. Volverá a estar aquí: puedes intentarlo otra vez.'); guardar(); }
+  const Z = esc.zonas.get(z.id), m = Z.ley, s = m.scale.x; esc.cineMundo = true; const c0 = esc.camara.position.clone(), p = m.position.clone().add(Z.g.position); await esc.anima(3.2, (k) => { const e = k * k * (3 - 2 * k); esc.camara.position.set(c0.x + (p.x + 2.4 - c0.x) * e, c0.y + (2.2 - c0.y) * e, c0.z + (p.z + 6 - c0.z) * e); esc.camara.lookAt(p.x, 1.4, p.z); m.scale.setScalar(s * (1 + Math.sin(k * 26) * 0.03)); }); await espera(900); $('#cine').hidden = true; esc.cineMundo = false;
+  const r = await combateSalvaje(crear(l.id, l.niv), true); if (r === 'captura' || r === 'gana') { if (r === 'captura') { P.hechos[`ley-${z.id}`] = 1; if (Z.ley) { Z.g.remove(Z.ley); Z.ley = null; } } else await di('El legendario se ha retirado a descansar. Volverá a estar aquí: puedes intentarlo otra vez.'); guardar(); }
 }
 
 // ————— Cinemáticas —————
@@ -310,39 +362,39 @@ async function finalAventura() {
   const gente = [NANDO, YEMA, ...Object.keys(LIDERES).map((l) => estadoMundo.aspecto({ id: l, clase: 'lider', lider: l }))]; gente.forEach((a, k) => { const m = muneco(a, true); m.position.set((k - (gente.length - 1) / 2) * 1.35, 0, -4.4 - Math.abs(k - 5) * 0.12); m.userData.saludo = k % 3; esc.arena.add(m); esc.extras.push(m); });
   const c = setInterval(() => { if (esc.arena) esc.particulas((Math.random() - 0.5) * 9, 3.6, -1, ['#ffe04a', '#d8344f', '#2f9e5b', '#2f86d6'][Math.floor(Math.random() * 4)], 14, 3); }, 480);
   for (const s of ['Con ocho medallas y la de la Moncloa, el Huevo de Colón vuelve a su sitio. De pie, claro.', 'La Banda de la Sartén ha abierto un bar. Ponen dos tortillas: una con cebolla y otra sin. Nadie ha vuelto a discutir.', `Y en toda España se habla de ${P.nombre}, de su equipo y de su puntería con las cajas.`, 'Pero el Huevo de Colón ha empezado a moverse… Dicen que han visto algo dorado en Tres Cantos. Y el ferri a Tenerife ya admite pasajeros.', 'HUEVÓN · Gracias por jugar']) { await texto(s, 4800); if (saltar) break; }
-  clearInterval(c); $('#cine').hidden = true; saltar = false; await tapa(0.6, async () => { esc.volver(); $('#hud').hidden = false; curar(); await entrar('madrid', 20, 17, 'S', true); }); ocupado = false;
+  clearInterval(c); $('#cine').hidden = true; saltar = false; await tapa(0.6, async () => { esc.volver(); $('#hud').hidden = false; curar(); await entrar('madrid', ...plaza('madrid'), 'S', true); }); ocupado = false;
 }
 
 // ————— Menú —————
 async function menu() {
-  if (ocupado || paso) return; ocupado = true; red.enviar('pos', yoRed());
+  if (ocupado) return; ocupado = true; red.enviar('pos', yoRed());
   for (;;) {
     const k = await elige(lim(P.nombre), ['🥚 Equipo', '🎒 Mochila', `📖 Huevoteca <small>${P.cogidos.length}/${ESPECIES.length - 1}</small>`, '🗺️ Mapa', `🏅 Medallas <small>${P.medallas.length}/9</small>`, `👥 Jugar con amigos${red.conectado ? ` <small>${red.codigo}</small>` : ''}`, '❓ Cómo se juega', `${suenaCosa.musica ? '🔊' : '🔇'} Música`, `${suenaCosa.efectos ? '🔔' : '🔕'} Efectos`, '💾 Guardar', '🏠 Salir a Sobremesa']);
     if (k < 0) break; if (k === 0) await verEquipo(); if (k === 1) await mochila(); if (k === 2) await huevoteca(); if (k === 3) await mapa(); if (k === 4) await medallas(); if (k === 5) await amigos(); if (k === 6) await ayuda(); if (k === 7) alternar('musica'); if (k === 8) alternar('efectos'); if (k === 9) { guardar(); avisa('Partida guardada en este navegador.'); break; } if (k === 10) { guardar(); location.href = './'; return; }
   }
   ocupado = false; panel();
 }
-const detalle = (h) => { const e = ESPECIES[h.id]; return `<div class="alta"><img src="${retrato(h.id, h.bri)}" alt=""><div>${chapa(e.tipo)} <small>N.º ${e.id} · Nv. ${h.niv}</small><p>${e.txt}</p><table>${ESTADISTICAS.map((n, k) => `<tr><td>${n}</td><td>${k ? stat(h, k) : `${h.ps}/${stat(h, 0)}`}</td><td><span class="vida"><u style="width:${Math.min(100, e.base[k] / 1.8)}%;background:${TIPOS[e.tipo].c}"></u></span></td></tr>`).join('')}</table><small>${h.ats.map((a) => `${TIPOS[ATAQUES[a.a].tipo].i} ${ATAQUES[a.a].n} ${a.pp}/${ATAQUES[a.a].pp}`).join(' · ')}</small><br><small>${e.evo ? `Evoluciona al nivel ${e.evo.niv}` : 'No evoluciona más'} · Faltan ${Math.max(0, xpDe(h.niv + 1) - h.xp)} de experiencia</small></div></div>`; };
-async function verEquipo() { for (;;) { const i = await elegirHuevon('Tu equipo'); if (i < 0) return; const h = P.equipo[i], k = await elige(lim(nombreDe(h)), [{ html: detalle(h) }, { t: '⬆️ Poner el primero', no: !i }, '✏️ Cambiar el nombre']); if (k === 1) { P.equipo.splice(i, 1); P.equipo.unshift(h); } if (k === 2) { const n = await pregunta('Nuevo nombre', nombreDe(h), 12); if (n !== null) h.mote = n || undefined; } } }
+const detalle = (h) => { const e = ESPECIES[h.id]; return `<div class="alta"><img src="${retrato(h.id, h.bri)}" alt=""><div>${chapa(e.tipo)} <small>N.º ${e.id} · Nv. ${h.niv}</small><p>${e.txt}</p><table>${ESTADISTICAS.map((n, k) => `<tr><td>${n}</td><td>${k ? stat(h, k) : `${h.ps}/${stat(h, 0)}`}</td><td><span class="vida"><u style="width:${Math.min(100, e.base[k] / 1.8)}%;background:${TIPOS[e.tipo].c}"></u></span></td></tr>`).join('')}</table><small>${h.ats.map((a) => `${TIPOS[ATAQUES[a.a].tipo].i} ${ATAQUES[a.a].n} ${a.pp}/${ATAQUES[a.a].pp}`).join(' · ')}</small><br>${h.obj ? `<small>Lleva puesto: ${OBJETOS[h.obj].i} ${OBJETOS[h.obj].n}</small><br>` : ''}<small>${e.evo ? `Evoluciona al nivel ${e.evo.niv}` : 'No evoluciona más'} · Faltan ${Math.max(0, xpDe(h.niv + 1) - h.xp)} de experiencia</small></div></div>`; };
+async function verEquipo() { for (;;) { const i = await elegirHuevon('Tu equipo'); if (i < 0) return; const h = P.equipo[i], k = await elige(lim(nombreDe(h)), [{ html: detalle(h) }, { t: '⬆️ Poner el primero', no: !i }, '✏️ Cambiar el nombre', h.obj ? `🎽 Quitar ${OBJETOS[h.obj].n}` : { t: '🎽 No lleva nada puesto', no: true }]); if (k === 3 && h.obj) { dar(h.obj); h.obj = null; } if (k === 1) { P.equipo.splice(i, 1); P.equipo.unshift(h); } if (k === 2) { const n = await pregunta('Nuevo nombre', nombreDe(h), 12); if (n !== null) h.mote = n || undefined; } } }
 function pregunta(titulo, valor = '', max = 12) { return new Promise((ok) => { const c = $('#ventana'); c.hidden = false; c.className = ''; c.innerHTML = `<form class="caja"><header><h2>${titulo}</h2></header><input maxlength="${max}" value="${lim(valor)}" aria-label="${titulo}"><div class="ops"><button>Aceptar</button><button type="button" data-no>Cancelar</button></div></form>`; const f = c.querySelector('form'), fin = (v) => { c.hidden = true; ok(v); }; f.onsubmit = (e) => { e.preventDefault(); fin(f.querySelector('input').value.trim()); }; f.querySelector('[data-no]').onclick = () => fin(null); f.querySelector('input').focus(); }); }
-async function mochila() { for (;;) { const l = Object.keys(P.bolsa); if (!l.length) { await di('La mochila está vacía.'); return; } const k = await elige('Mochila', [...l.map((o) => ({ t: `<span class="ic">${OBJETOS[o].i}</span><span><b>${OBJETOS[o].n}</b> × ${P.bolsa[o]}<br><small>${OBJETOS[o].d}</small></span>`, c: 'hue', no: !!OBJETOS[o].caja })), ...(hecho('flotador') ? [{ t: '<span class="ic">🦩</span><span><b>Flotador de flamenco</b><br><small>Para cruzar el agua.</small></span>', c: 'hue', no: true }] : [])], { clase: 'lista' }); if (k < 0) return; const o = l[k], x = OBJETOS[o]; if (x.repele) { P.repele = x.repele; dar(o, -1); avisa('Hueles fuerte. Nadie se acercará en un rato.'); continue; } const i = await elegirHuevon('¿Para quién?', P.equipo, (h) => (x.revive ? h.ps <= 0 : x.nivel ? h.niv < 100 : h.ps > 0)); if (i < 0) continue; const h = P.equipo[i]; if (x.nivel) { const r = ganarXp(h, xpDe(h.niv + 1) - h.xp); dar(o, -1); tocar('nivel'); avisa(`${nombreDe(h)} sube al nivel ${h.niv}.`); for (const a of r.nuevos) await aprenderAtaque(h, a); if (evoluciona(h) && h.ps > 0) { $('#hud').hidden = true; await evoluciones(); await tapa(0.3, () => esc.volver()); $('#hud').hidden = false; ambientar(true, musicaZona()); } } else if (usarObjeto(h, o)) { dar(o, -1); tocar('curar'); avisa(`${nombreDe(h)} se encuentra mejor.`); } else avisa('No le hace falta.'); } }
+async function mochila() { for (;;) { const l = Object.keys(P.bolsa); if (!l.length) { await di('La mochila está vacía.'); return; } const k = await elige('Mochila', [...l.map((o) => ({ t: `<span class="ic">${OBJETOS[o].i}</span><span><b>${OBJETOS[o].n}</b> × ${P.bolsa[o]}<br><small>${OBJETOS[o].d}</small></span>`, c: 'hue', no: !!OBJETOS[o].caja })), ...(hecho('flotador') ? [{ t: '<span class="ic">🦩</span><span><b>Flotador de flamenco</b><br><small>Para cruzar el agua.</small></span>', c: 'hue', no: true }] : [])], { clase: 'lista' }); if (k < 0) return; const o = l[k], x = OBJETOS[o]; if (x.repele) { P.repele = x.repele; dar(o, -1); avisa('Hueles fuerte. Nadie se acercará en un rato.'); continue; } const i = await elegirHuevon(x.mt ? `¿Quién ve el vídeo de ${ATAQUES[x.mt].n}?` : '¿Para quién?', P.equipo, (h) => (x.mt ? puedeAprender(h, x.mt) : x.lleva ? true : x.revive ? h.ps <= 0 : x.nivel ? h.niv < 100 : h.ps > 0)); if (i < 0) continue; const h = P.equipo[i]; if (x.lleva) { if (h.obj) dar(h.obj); h.obj = o; dar(o, -1); tocar('nivel'); avisa(`${nombreDe(h)} lleva ${x.n}.`); continue; } if (x.mt) { const antes = h.ats.map((q) => q.a).join(); $('#registro').textContent = ''; await aprenderAtaque(h, x.mt); if (h.ats.map((q) => q.a).join() !== antes) { dar(o, -1); tocar('captura'); avisa(`${nombreDe(h)} ha aprendido ${ATAQUES[x.mt].n}.`); } continue; } if (x.nivel) { const r = ganarXp(h, xpDe(h.niv + 1) - h.xp); dar(o, -1); tocar('nivel'); avisa(`${nombreDe(h)} sube al nivel ${h.niv}.`); for (const a of r.nuevos) await aprenderAtaque(h, a); if (evoluciona(h) && h.ps > 0) { $('#hud').hidden = true; await evoluciones(); await tapa(0.3, () => esc.volver()); $('#hud').hidden = false; ambientar(true, musicaZona()); } } else if (usarObjeto(h, o)) { dar(o, -1); tocar('curar'); avisa(`${nombreDe(h)} se encuentra mejor.`); } else avisa('No le hace falta.'); } }
 async function huevoteca() { let t = 'todos'; for (;;) { const l = ESPECIES.slice(1).filter((e) => t === 'todos' || e.tipo === t), k = await elige(`Huevoteca <small>${P.cogidos.length} capturados · ${P.vistos.length} vistos</small>`, [{ html: `<nav>${['todos', ...LISTA_TIPOS].map((q, i) => `<button data-k="${1000 + i}" class="${q === t ? 'si' : ''}">${q === 'todos' ? 'Todos' : `${TIPOS[q].i} ${TIPOS[q].n}`}</button>`).join('')}</nav>` }, ...l.map((e) => { const v = P.vistos.includes(e.id), c = P.cogidos.includes(e.id); return { html: `<button class="cromo ${c ? '' : v ? 'visto' : 'nada'}" data-k="${e.id}" ${v ? '' : 'disabled'}>${v ? `<img src="${retrato(e.id)}" alt="">` : '<i>?</i>'}<small>${e.id}. ${v ? e.n : '???'}</small></button>` }; })], { clase: 'dex' }); if (k < 0) return; if (k >= 1000) { t = ['todos', ...LISTA_TIPOS][k - 1000]; continue; } const e = ESPECIES[k], donde = Object.keys(ZONAS).filter((q) => zona(q).salvajes?.some(([i]) => i === k) || zona(q).enAgua?.some(([i]) => i === k)).map((q) => ZONAS[q].n); await elige(`${e.n} <small>N.º ${e.id}</small>`, [{ html: `<div class="alta"><img src="${retrato(k)}" alt=""><div>${chapa(e.tipo)}<p>${P.cogidos.includes(k) ? e.txt : 'Lo has visto, pero aún no lo has metido en una caja.'}</p><small>${e.leyenda ? 'Legendario. Solo hay uno.' : donde.length ? `Vive en: ${donde.join(', ')}` : 'No se deja ver en libertad: hay que hacerlo evolucionar.'}</small></div></div>` }, 'Volver']); } }
-async function mapa() { const l = Object.entries(ZONAS), lin = l.flatMap(([a, q]) => Object.values(q.sal).filter(([b]) => a < b).map(([b, , r]) => `<line x1="${q.x}" y1="${q.y}" x2="${ZONAS[b].x}" y2="${ZONAS[b].y}" class="${r && r > P.medallas.length ? 'no' : ''}"/>`)); const c = ZONAS[P.zona] ?? ZONAS[z.ciudad === 'moncloa' ? 'madrid' : z.ciudad], am = red.conectado ? [...red.gente.values()].map((g) => { const q = ZONAS[g.z] ?? ZONAS[g.z.slice(4)] ?? ZONAS.madrid; return `<text x="${q.x}" y="${q.y - 2.4}" class="am">${lim(g.n)}</text>`; }).join('') : ''; await elige('España', [{ html: `<svg viewBox="3 1 94 92" role="img" aria-label="Mapa"><path d="M7 14 13 7 24 6 38 9 55 10 61 12 74 19 92 21 93 26 85 32 78 40 75 47 79 54 74 62 68 71 52 77 40 79 34 84 28 79 23 74 25 62 22 52 26 44 24 34 26 24 10 23Z"/><rect x="5" y="80" width="15" height="11" rx="2" class="isla"/>${lin.join('')}${l.map(([k, q]) => `<g class="${q.tipo} ${P.visitadas.includes(k) ? 'ya' : ''}"><circle cx="${q.x}" cy="${q.y}" r="${q.tipo === 'ciudad' ? 1.5 : 0.7}"/>${q.tipo === 'ciudad' || ['teide', 'atapuerca', 'donana', 'albufera'].includes(k) ? `<text x="${q.x + 2}" y="${q.y + (k === 'trescantos' ? -0.6 : 0.8)}">${q.n}${P.medallas.includes(k) ? ' 🏅' : ''}</text>` : ''}</g>`).join('')}<circle cx="${c.x}" cy="${c.y}" r="2.4" class="yo"/>${am}</svg><p class="nota">Las líneas a trazos piden más medallas. ${objetivo()}</p>` }], { clase: 'mapa' }); }
+async function mapa() { const l = Object.entries(ZONAS), lin = l.flatMap(([a, q]) => Object.values(q.sal).filter(([b]) => a < b).map(([b, , r]) => `<line x1="${q.x}" y1="${q.y}" x2="${ZONAS[b].x}" y2="${ZONAS[b].y}" class="${r && r > P.medallas.length ? 'no' : ''}"/>`)); const c = ZONAS[P.zona] ?? ZONAS[P.fuera?.[0]] ?? ZONAS[z.ciudad === 'moncloa' ? 'madrid' : z.ciudad], am = red.conectado ? [...red.gente.values()].map((g) => { const q = ZONAS[g.z] ?? ZONAS[g.z.split(/[-:]/)[1]] ?? ZONAS.madrid; return `<text x="${q.x}" y="${q.y - 2.4}" class="am">${lim(g.n)}</text>`; }).join('') : ''; await elige('España', [{ html: `<svg viewBox="3 1 94 92" role="img" aria-label="Mapa"><path d="M7 14 13 7 24 6 38 9 55 10 61 12 74 19 92 21 93 26 85 32 78 40 75 47 79 54 74 62 68 71 52 77 40 79 34 84 28 79 23 74 25 62 22 52 26 44 24 34 26 24 10 23Z"/><rect x="3.5" y="80" width="25" height="12" rx="2" class="isla"/><path d="M90 45 95 44 96 47 93 50 90 48Z"/><path d="M75 51 92 47M86 27 93 45M10 84 20 86" class="mar"/>${lin.join('')}${l.map(([k, q]) => `<g class="${q.tipo} ${P.visitadas.includes(k) ? 'ya' : ''}"><circle cx="${q.x}" cy="${q.y}" r="${q.tipo === 'ciudad' ? 1.5 : 0.7}"/>${q.tipo === 'ciudad' || ['teide', 'atapuerca', 'donana', 'albufera'].includes(k) ? `<text x="${q.x + 2}" y="${q.y + (k === 'trescantos' ? -0.6 : 0.8)}">${q.n}${P.medallas.includes(k) ? ' 🏅' : ''}</text>` : ''}</g>`).join('')}<circle cx="${c.x}" cy="${c.y}" r="2.4" class="yo"/>${am}</svg><p class="nota">Las líneas a trazos piden más medallas. ${objetivo()}</p>` }], { clase: 'mapa' }); }
 function objetivo() { const n = P.medallas.length; if (hecho('fin')) return 'Te quedan los legendarios y completar la Huevoteca.'; if (n >= 8) return 'Siguiente parada: la Moncloa, en Madrid.'; const s = GIMNASIOS.find((g) => !P.medallas.includes(g)); return `Siguiente parada: el gimnasio de ${ZONAS[s].n}${n === 6 && !hecho('flotador') ? ' (y consigue el flotador en Valencia)' : ''}.`; }
 const medallas = () => elige('Medallas', [...GIMNASIOS, 'moncloa'].map((g) => ({ html: `<div class="mda ${P.medallas.includes(g) ? 'si' : ''}"><i>${P.medallas.includes(g) ? '🏅' : '⚪'}</i><span><b>${LIDERES[g].medalla}</b><br><small>${P.medallas.includes(g) || P.visitadas.includes(g) || g === 'moncloa' ? LIDERES[g].n : '???'} · ${ZONAS[g]?.n ?? 'Gimnasio final, Madrid'}</small></span></div>` })), { clase: 'lista' });
-const ayuda = () => elige('Cómo se juega', [{ html: '<div class="ayuda"><p><b>Moverte:</b> flechas o WASD, o arrastra el dedo por la pantalla. <b>Mayús</b> o el botón 🏃 para correr.</p><p><b>Hablar y aceptar:</b> Espacio, Intro o el botón A. <b>Menú:</b> M, Escape o ☰.</p><p><b>Capturar:</b> entra en la hierba alta, cansa al huevón y lánzale una caja. Si está quemado, con calambres o de siesta, mejor.</p><p><b>Tipos:</b> Brasa gana a Huerta y Chispa. Marea, a Brasa y Roca. Huerta, a Marea y Roca. Chispa, a Marea y Huerta. Roca, a Brasa y Chispa.</p><p><b>Bar:</b> cura al equipo gratis y guarda los huevones que no te caben. <b>Metro:</b> te lleva a las ciudades que ya has pisado.</p><p><b>Con amigos:</b> menú → Jugar con amigos. Acércate a alguien y pulsa A para combatir o intercambiar.</p></div>' }]);
+const ayuda = () => elige('Cómo se juega', [{ html: '<div class="ayuda"><p><b>Moverte:</b> flechas o WASD, o arrastra el dedo por la mitad izquierda. <b>Mayús</b> o 🏃 para correr.</p><p><b>Cámara:</b> arrastra con el ratón, o con el dedo por la mitad derecha. También Q y E. La rueda acerca y aleja.</p><p><b>Hablar y aceptar:</b> Espacio, Intro o el botón A. <b>Menú:</b> M, Escape o ☰.</p><p><b>Puertas:</b> camina hacia ellas para entrar. Dentro, sal por abajo.</p><p><b>Vehículos:</b> bici y coche en «Bicis y coches» (Madrid, Tres Cantos, León, Zaragoza, Valencia y Sevilla). Súbete con V o 🚲.</p><p><b>Viajes:</b> metro entre ciudades que ya conoces, ferri de Valencia o Barcelona a Palma, avión desde Madrid o Barcelona a Canarias y ferri entre islas.</p><p><b>Capturar:</b> entra en la hierba alta, cansa al huevón y lánzale una caja.</p><p><b>Tipos:</b> Brasa gana a Huerta y Chispa. Marea, a Brasa y Roca. Huerta, a Marea y Roca. Chispa, a Marea y Huerta. Roca, a Brasa y Chispa.</p><p><b>Vídeos y objetos:</b> en el súper hay vídeos que enseñan ataques y cosas para que las lleven puestas. Se usan desde la mochila.</p><p><b>Hospital:</b> cura al equipo gratis y guarda los huevones que no te caben.</p></div>' }]);
 
 // ————— Amigos —————
 const enlace = () => `${location.origin}${location.pathname}#${red.codigo}`;
 async function amigos() {
   if (!red.conectado) { const k = await elige('Jugar con amigos', [{ html: '<p class="nota">Cada uno sigue su propia aventura, pero os veis por el mapa, habláis, combatís y cambiáis huevones.</p>' }, '🏕️ Abrir mi mundo y sacar un código', '🔑 Entrar con un código']); if (k === 1) { red.abrir(); await espera(1200); } else if (k === 2) { const c = await pregunta('Código de cinco letras', '', 5); if (c && limpiarCodigo(c).length === 5) red.unirse(c); return; } else return; }
   const l = [...red.gente.values()], k = await elige(`Código: ${red.codigo}`, [{ html: `<p class="nota">Pasa este enlace a tus amigos:<br><b>${lim(enlace())}</b></p>` }, '📋 Copiar enlace', '💬 Escribir en el chat', '🚪 Salir del grupo', { html: `<p class="nota">${l.length ? l.map((g) => `${lim(g.n)} · ${lim(ZONAS[g.z]?.n ?? 'En un gimnasio')}`).join('<br>') : 'Todavía no hay nadie más.'}</p>` }, ...l.filter((g) => ZONAS[g.z] && P.visitadas.includes(g.z)).map((g) => ({ html: `<button data-k="${100 + l.indexOf(g)}">🚇 Ir con ${lim(g.n)}</button>` }))]);
-  if (k === 1) { try { await navigator.clipboard.writeText(enlace()); avisa('Enlace copiado.'); } catch { avisa(enlace()); } } if (k === 2) await escribir(); if (k === 3) { red.salir(); esc.companeros([]); avisa('Has salido del grupo.'); } if (k >= 100) { const g = l[k - 100], q = zona(g.z), m = Object.keys(q.puertas).find((u) => q.puertas[u] === 'metro'); cerrarVentana?.(); if (m) { const [x, y] = m.split(',').map(Number); await entrar(g.z, x, y + 1, 'S'); } else avisa('Está en ruta: ve a la ciudad más cercana.'); }
+  if (k === 1) { try { await navigator.clipboard.writeText(enlace()); avisa('Enlace copiado.'); } catch { avisa(enlace()); } } if (k === 2) await escribir(); if (k === 3) { red.salir(); esc.companeros([]); avisa('Has salido del grupo.'); } if (k >= 100) { const g = l[k - 100]; cerrarVentana?.(); await entrar(g.z, ...plaza(g.z), 'S'); }
 }
 async function escribir() { const s = await pregunta('Mensaje para el grupo', '', 90); if (s) { red.enviar('chat', { s }); charla(P.nombre, s); } }
 function charla(n, s) { const c = $('#charla'), p = document.createElement('p'); p.innerHTML = `<b>${lim(n)}</b> ${lim(String(s).slice(0, 90))}`; c.append(p); while (c.children.length > 5) c.firstChild.remove(); setTimeout(() => p.remove(), 11000); tocar('letra'); }
 // Comprueba lo que llega de fuera antes de usarlo.
-function sano(h) { if (!h || !ESPECIES[h.id] || !Number.isInteger(h.id) || h.id < 1) return null; const n = Math.max(1, Math.min(100, Math.floor(Number(h.niv)) || 1)), r = { id: h.id, niv: n, xp: Math.max(xpDe(n), Math.min(xpDe(n + 1) - 1, Number(h.xp) || 0)), iv: [0, 1, 2, 3, 4].map((k) => Math.max(0, Math.min(31, Math.floor(Number(h.iv?.[k])) || 0))), ats: (Array.isArray(h.ats) ? h.ats : []).filter((a) => ATAQUES[a?.a]).slice(0, 4).map((a) => ({ a: a.a, pp: ATAQUES[a.a].pp })), est: null, bri: !!h.bri }; if (h.mote) r.mote = String(h.mote).slice(0, 12); if (!r.ats.length) r.ats = [{ a: 'cabezazo', pp: 35 }]; r.ps = stat(r, 0); return r; }
+function sano(h) { if (!h || !ESPECIES[h.id] || !Number.isInteger(h.id) || h.id < 1) return null; const n = Math.max(1, Math.min(100, Math.floor(Number(h.niv)) || 1)), r = { id: h.id, niv: n, xp: Math.max(xpDe(n), Math.min(xpDe(n + 1) - 1, Number(h.xp) || 0)), iv: [0, 1, 2, 3, 4].map((k) => Math.max(0, Math.min(31, Math.floor(Number(h.iv?.[k])) || 0))), ats: (Array.isArray(h.ats) ? h.ats : []).filter((a) => ATAQUES[a?.a]).slice(0, 4).map((a) => ({ a: a.a, pp: ATAQUES[a.a].pp })), est: null, bri: !!h.bri }; if (OBJETOS[h.obj]?.lleva) r.obj = h.obj; if (h.mote) r.mote = String(h.mote).slice(0, 12); if (!r.ats.length) r.ats = [{ a: 'cabezazo', pp: 35 }]; r.ps = stat(r, 0); return r; }
 const limpio = (l) => (Array.isArray(l) ? l : []).slice(0, 6).map(sano).filter(Boolean);
 let trato = null, duelo = null;
 async function conAmigo(g) { ocupado = true; const k = await elige(lim(g.n), ['⚔️ Retar a un combate', '🔄 Intercambiar huevones', '💬 Escribir']); if (k === 0) { red.enviar('reto', { eq: P.equipo }, g.id); avisa(`Has retado a ${g.n}.`); trato = { t: 'reto', con: g.id }; } if (k === 1) { const i = await elegirHuevon('¿Cuál ofreces?', P.equipo, () => P.equipo.length > 1); if (i >= 0) { trato = { t: 'trato', con: g.id, i, h: P.equipo[i] }; red.enviar('trato', { h: P.equipo[i] }, g.id); avisa('Oferta enviada.'); } } if (k === 2) await escribir(); ocupado = false; }
@@ -355,7 +407,7 @@ async function alMensaje(m) {
   if (m.t === 'reto' || m.t === 'trato') { if (ocupado) { red.enviar('no', {}, m.de); return; } ocupado = true; tocar('susto');
     if (m.t === 'reto') { const eq = limpio(m.d?.eq), k = eq.length ? await elige(`${lim(n)} te reta a un combate`, ['⚔️ Acepto', 'Ahora no']) : -1; if (k === 0) { red.enviar('acepta', { eq: P.equipo }, m.de); await combatirAmigo(m.de, n, g, eq, false); } else red.enviar('no', {}, m.de); } else { const h = sano(m.d?.h); if (!h) { ocupado = false; return; } const k = await elige(`${lim(n)} te ofrece`, [{ html: detalle(h) }, '🔄 Elegir qué le doy', 'No, gracias']); const i = k === 1 ? await elegirHuevon('¿Cuál das a cambio?', P.equipo, () => P.equipo.length > 1) : -1; if (i >= 0) { trato = { t: 'doy', con: m.de, h: P.equipo[i], pide: h }; red.enviar('tratoR', { h: P.equipo[i] }, m.de); avisa('Esperando a que confirme…'); } else red.enviar('no', {}, m.de); }
     ocupado = false; return; }
-  if (m.t === 'acepta' && trato?.t === 'reto' && trato.con === m.de) { trato = null; const eq = limpio(m.d?.eq); if (!eq.length) return; while (paso) await espera(50); ocupado = true; cerrarVentana?.(); await combatirAmigo(m.de, n, g, eq, true); ocupado = false; return; }
+  if (m.t === 'acepta' && trato?.t === 'reto' && trato.con === m.de) { trato = null; const eq = limpio(m.d?.eq); if (!eq.length) return; ocupado = true; cerrarVentana?.(); await combatirAmigo(m.de, n, g, eq, true); ocupado = false; return; }
   const cambio = async (mio, suyo) => { const i = P.equipo.indexOf(mio); if (i < 0) return; P.equipo[i] = suyo; visto(suyo.id, true); trato = null; tocar('captura'); guardar(); await elige(`¡${lim(nombreDe(suyo))} es tuyo!`, [{ html: detalle(suyo) }, 'Bienvenido al equipo']); };
   if (m.t === 'tratoR' && trato?.t === 'trato' && trato.con === m.de) { const h = sano(m.d?.h); if (!h) return; ocupado = true; const k = await elige(`${lim(n)} te da a cambio de ${lim(nombreDe(trato.h))}`, [{ html: detalle(h) }, '✅ Trato hecho', 'No me convence']); if (k === 1) { red.enviar('tratoOk', {}, m.de); await cambio(trato.h, h); } else { red.enviar('no', {}, m.de); trato = null; } ocupado = false; return; }
   if (m.t === 'tratoOk' && trato?.t === 'doy' && trato.con === m.de) { const o = ocupado; ocupado = true; await cambio(trato.h, trato.pide); ocupado = o; }
@@ -386,14 +438,14 @@ async function combatirAmigo(con, nombre, g, eq, juez) {
 
 // ————— Arranque —————
 async function empezar(p) {
-  P = p; $('#titulo').hidden = true; prepararZonas();
+  P = p; if (!P.v2) { Object.assign(P, { v2: 1, veh: null, fuera: null, bar: null, ang: 0 }); if (!ZONAS[P.zona]) P.zona = 'madrid'; [P.x, P.y] = plaza(P.zona); } $('#titulo').hidden = true; prepararZonas(); esc.volver(); esc.preparar(P.aspecto, estadoMundo);
   if (!P.equipo.length) {
     ocupado = true; $('#hud').hidden = true; await introduccion();
-    await tapa(0.4, async () => { esc.volver(); $('#hud').hidden = false; await entrar('trescantos', 8, 25, 'S', true); });
+    await tapa(0.4, async () => { esc.volver(); $('#hud').hidden = false; await entrar('trescantos', 8, 25, 'N', true); });
     await di(`¡${P.nombre}! Menos mal. Soy la profesora Yema. Llevo treinta años estudiando huevones y nunca había visto un robo así.`, 'Profesora Yema'); await di('Para recuperar el Huevo de Colón hay que entrar en la Moncloa, y para eso hacen falta las ocho medallas de España.', 'Profesora Yema'); await di('No vas a ir con las manos vacías. Elige a tu primer huevón.', 'Profesora Yema');
     for (;;) { const k = await elige('Elige a tu primer huevón', INICIALES.map((i) => ({ t: `<img src="${retrato(i)}" alt=""><b>${ESPECIES[i].n}</b>${chapa(ESPECIES[i].tipo)}<small>${ESPECIES[i].txt}</small>`, c: 'ini' })), { cierra: false, clase: 'iniciales' }); if (await elige(`¿Te llevas a ${ESPECIES[INICIALES[k]].n}?`, ['¡Sí!', 'Déjame pensar']) === 0) { P.inicial = INICIALES[k]; const h = crear(P.inicial, 5); P.equipo.push(h); visto(h.id, true); tocar('captura'); break; } }
     guardar(); panel(); await di(`${ESPECIES[P.inicial].n} se va contigo. Toma también ocho cajas de cartón: se lanzan a los huevones salvajes. ¡Apunta bien!`, 'Profesora Yema'); await di('Sal por el sur, coge la M-607 y llega a Madrid. El primer gimnasio está en Alcalá de Henares, por la A-2.', 'Profesora Yema');
-  } else await entrar(P.zona, P.x, P.y, P.dir, true);
+  } else { const f = P.fuera; await entrar(...(inter(P.zona) && f ? f : inter(P.zona) ? ['madrid', ...plaza('madrid')] : [P.zona, P.x, P.y]), P.ang, true); }
   $('#hud').hidden = false; ocupado = false; panel(); const c = limpiarCodigo(location.hash.slice(1)); if (c.length === 5) red.unirse(c);
 }
 function titulo() {
@@ -407,13 +459,16 @@ function titulo() {
 }
 function arrancar() {
   esc = new Escena($('#lienzo')); red = new Red({ yo: yoRed, alMensaje, alEstado: (e) => { avisa({ lista: red.jefe ? `Mundo abierto. Código: ${red.codigo}` : 'Conectado con el grupo.', buscando: 'Buscando el mundo…', error: 'No he podido conectar. Revisa el código o la red.', cerrada: 'El mundo se ha cerrado. Sigues en tu partida.' }[e]); if (P) panel(); } });
-  mandos = new Mandos($('#toque'), $('#palanca'), { parado: () => false, alPulsar: (k) => { if (!P) return; if (k === 'm') { if (!$('#ventana').hidden) cerrarVentana?.(); else menu(); } if (k === 'escape') { if (!$('#ventana').hidden) cerrarVentana?.(); else if (uiCombate) uiCombate.atras(); else menu(); } if (k === ' ' || k === 'enter' || k === 'e') { if (!pulsaA() && $('#ventana').hidden) accion(); } if (k === 't' && red.conectado && !ocupado) { ocupado = true; escribir().then(() => { ocupado = false; }); } } });
-  addEventListener('keydown', (e) => { if (e.key === 'Shift') corre = true; }); addEventListener('keyup', (e) => { if (e.key === 'Shift') corre = false; });
+  mandos = new Mandos($('#toque'), $('#palanca'), { parado: () => false, alPulsar: (k) => { if (!P) return; if (k === 'm') { if (!$('#ventana').hidden) cerrarVentana?.(); else menu(); } if (k === 'escape') { if (!$('#ventana').hidden) cerrarVentana?.(); else if (uiCombate) uiCombate.atras(); else menu(); } if (k === ' ' || k === 'enter' || k === 'e') { if (!pulsaA() && $('#ventana').hidden) accion(); } if (k === 'v') vehiculo(); if (k === 't' && red.conectado && !ocupado) { ocupado = true; escribir().then(() => { ocupado = false; }); } } });
+  const gira = new Set(); addEventListener('keydown', (e) => { if (e.key === 'Shift') corre = true; if ('qe'.includes(e.key.toLowerCase()) && !e.target.matches?.('input')) gira.add(e.key.toLowerCase()); }); addEventListener('keyup', (e) => gira.delete(e.key.toLowerCase()));
+  // cámara: ratón en cualquier sitio, dedo en la mitad derecha
+  let cam = null; const toque = $('#toque'); addEventListener('pointerdown', (e) => { if (e.target !== toque || cam || !P || (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5)) return; e.stopPropagation(); if (sigue) { pulsaA(); return; } cam = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, true); addEventListener('pointermove', (e) => { if (cam?.id !== e.pointerId) return; esc.giro -= (e.clientX - cam.x) * 0.006; esc.alza = Math.max(0.08, Math.min(1.25, esc.alza + (e.clientY - cam.y) * 0.005)); esc.tocada = performance.now(); cam.x = e.clientX; cam.y = e.clientY; }); for (const u of ['pointerup', 'pointercancel']) addEventListener(u, (e) => { if (cam?.id === e.pointerId) cam = null; }); toque.addEventListener('wheel', (e) => { esc.dist = Math.max(5, Math.min(24, esc.dist + Math.sign(e.deltaY) * 1.2)); }, { passive: true });
+  $('#bV').onclick = vehiculo; addEventListener('keyup', (e) => { if (e.key === 'Shift') corre = false; });
   $('#bA').onclick = () => { if (!pulsaA()) accion(); }; $('#bM').onclick = menu; $('#bR').onclick = () => { corre = !corre; $('#bR').classList.toggle('si', corre); };
   $('#dialogo').onclick = pulsaA; $('#registro').onclick = pulsaA; $('#cine').onclick = pulsaA; $('#toque').addEventListener('pointerdown', () => { if (sigue) pulsaA(); });
-  let t = performance.now(); const cuadro = (q) => { const dt = Math.min(0.1, (q - t) / 1000); t = q; try { if (P && z && esc.modo === 'mundo') { mover(dt); if (red.conectado || esc.otros.size) esc.companeros(enSuZona().map((g) => ({ ...g, a: limpiarAspecto(g.a) }))); } esc.cuadro(dt); } catch (e) { console.error(e); } requestAnimationFrame(cuadro); }; requestAnimationFrame(cuadro);
+  let t = performance.now(); const cuadro = (q) => { const dt = Math.min(0.1, (q - t) / 1000); t = q; try { if (P && z && esc.modo === 'mundo' && esc.z) { if (gira.size) { esc.giro += (gira.has('q') ? 1 : -1) * dt * 2.2; esc.tocada = performance.now(); } mover(dt); if (red.conectado || esc.otros.size) esc.companeros(enSuZona().map((g) => ({ ...g, a: limpiarAspecto(g.a) }))); } esc.cuadro(dt); } catch (e) { console.error(e); } requestAnimationFrame(cuadro); }; requestAnimationFrame(cuadro);
   document.fonts?.load('800 40px Gabarito').finally(titulo) ?? titulo();
-  addEventListener('pagehide', () => { if (P?.equipo.length && z?.tipo !== 'sala') guardar(); red.salir(); });
-  globalThis.huevonPrueba = { get P() { return P; }, get esc() { return esc; }, get z() { return z; }, get red() { return red; }, get ocupado() { return ocupado; }, rapido: (k) => { prisa = k; }, entrar, retar, hablarLider, combateSalvaje, finalAventura, accion, curar, conAmigo, crear, legendario, evoluciones };
+  addEventListener('pagehide', () => { if (P?.equipo.length) guardar(); red.salir(); });
+  globalThis.huevonPrueba = { get P() { return P; }, get esc() { return esc; }, get z() { return z; }, get red() { return red; }, get ocupado() { return ocupado; }, rapido: (k) => { prisa = k; }, entrar, viaje, abrirPuerta, vehiculo, plaza, puertaDe, SITIO, retar, hablarLider, combateSalvaje, finalAventura, accion, curar, conAmigo, crear, legendario, evoluciones };
 }
 arrancar();
