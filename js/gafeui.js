@@ -8,7 +8,7 @@ import { abrirMision, cerrarMision, hayMision } from './misiones.js';
 import { abrirChat, colocar, hayBocadillos, mostrarBocadillo } from './chat.js';
 import { decir } from './frases.js';
 import { TITULOS } from './cine.js';
-import { tocar, vibrar } from './sonido.js';
+import { ambientar, tocar, vibrar } from './sonido.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const METROS = 3;
@@ -200,6 +200,15 @@ export class PantallaGafe {
     if (this.presentado === true && !['intro', 'calle'].includes(p.fase)) this.finIntro();
     if (p.fase === 'fin' && !this.finalVisto) this.empezarFinal(p);
     this.pintarPanel();
+    this.musica();
+  }
+  musica() {
+    const p = this.v.partida;
+    const cual = this.presentado === true || p.fase === 'intro' ? 'intro'
+      : p.fase === 'fin' ? (p.ganador === 'gafes' ? 'pierde' : 'gana')
+      : p.fase !== 'calle' ? 'votar'
+      : this.sabo?.t === 'apagon' && this.sabo.hasta > Date.now() ? 'apagon' : p.mapa;
+    ambientar(true, cual);
   }
 
   // Todos en fila y tú en el centro, con lo que te ha tocado ser.
@@ -328,7 +337,7 @@ export class PantallaGafe {
     this.m3.oscurecer(noche);
     if (hayBocadillos()) colocar();
     this.cada = (this.cada ?? 0) + dt;
-    if (this.cada > 0.12) { this.cada = 0; this.lento(foco); }
+    if (this.cada > 0.12) { this.cada = 0; this.lento(foco); this.musica(); }
   }
 
   ponerNombres(lista) {

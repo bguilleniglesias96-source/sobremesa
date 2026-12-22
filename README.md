@@ -61,7 +61,8 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/frases.js` | Frases reales de los bots |
 | `js/app.js` | Portada, salas y mesa |
 | `js/cartas.js` | Dibujo de las cartas en SVG |
-| `js/sonido.js` | Efectos y música, generados con Web Audio |
+| `js/sonido.js` | Efectos, mezcla y qué música toca en cada momento |
+| `js/musica.js` | Las 13 piezas originales y sus instrumentos, generados con Web Audio |
 | `js/chat.js` | Chat y bocadillos de cada jugador |
 | `js/fondo.js` | Mármol animado con WebGL |
 | `js/animaciones.js` | Barajar, repartir, volar cartas y lluvia de billetes |

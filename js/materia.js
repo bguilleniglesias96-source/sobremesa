@@ -208,10 +208,10 @@ export function copa(r, color, x, y, z, semilla = 1) {
 }
 
 // Un cielo pintado que ilumina la escena y se refleja en cristales, coches y agua.
-export function ambiente(r) {
+export function ambiente(r, cielo = [[0, '#3f7fd0'], [0.3, '#8fc3f0'], [0.47, '#f6ead2'], [0.5, '#d9c3a4'], [0.56, '#94806c'], [1, '#6f655c']]) {
   const t = lienzo(512, 256, (g) => {
     const d = g.createLinearGradient(0, 0, 0, 256);
-    [[0, '#3f7fd0'], [0.3, '#8fc3f0'], [0.47, '#f6ead2'], [0.5, '#d9c3a4'], [0.56, '#94806c'], [1, '#6f655c']].forEach(([k, c]) => d.addColorStop(k, c));
+    cielo.forEach(([k, c]) => d.addColorStop(k, c));
     g.fillStyle = d;
     g.fillRect(0, 0, 512, 256);
     g.fillStyle = 'rgba(255,255,255,.75)';

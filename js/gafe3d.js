@@ -1,8 +1,8 @@
 // El barrio en 3D: maqueta realista, cámara inclinada y personajes cabezones.
 import * as T from '../vendor/three.min.js';
 import { LUGARES } from './mapas.js';
-import { OBJETOS, cartel, coche, edificio, plano } from './barrio.js';
-import { agua, ambiente, bola, caja, cono, copa, fundir, juntar, lienzo, malla, tubo } from './materia.js';
+import { OBJETOS, cartel, coche, edificio, encender, plano } from './barrio.js';
+import { CHAPA, copa, tubo, agua, ambiente, bola, caja, cono, fundir, juntar, lienzo, malla } from './materia.js';
 import { ALTO, animar, muneco } from './muneco.js';
 import { Pulido } from './pulido.js';
 import { Vagon } from './vagon.js';
@@ -10,6 +10,14 @@ import { aspectoAlAzar } from './personaje.js';
 import { Cine, DURA, Final, Presentacion } from './cine.js';
 
 export { muneco, plano };
+
+// La luz de cada sitio: hora del día, color del cielo y cuántas luces hay encendidas.
+const HORAS = {
+  mediodia: { sol: '#fff2da', fuerza: 4, pos: [-11, 25, 9], hemi: ['#dcecff', '#b39f7c', 0.75], env: 0.66, cielo: '#c6dfec', exp: 1, luces: 0 },
+  manana: { sol: '#ffe7c4', fuerza: 3.7, pos: [15, 19, 10], hemi: ['#d3e2f7', '#8d8578', 0.7], env: 0.6, cielo: '#cbd9e2', exp: 1.02, luces: 0 },
+  tarde: { sol: '#ffcc8c', fuerza: 4, pos: [-20, 15, 9], hemi: ['#c9d6f2', '#8d725a', 0.68], env: 0.52, cielo: '#e2d2c0', exp: 1.04, luces: 0.12, pinta: [[0, '#4f7fc0'], [0.3, '#a9bfd8'], [0.46, '#ffdca8'], [0.5, '#e0b98a'], [0.56, '#94806c'], [1, '#6f655c']] },
+  anochecer: { sol: '#ff9a62', fuerza: 1.7, pos: [-23, 12, 7], hemi: ['#8f9fe0', '#7a5f62', 1.35], env: 0.62, cielo: '#5b628f', exp: 1.24, luces: 1, pinta: [[0, '#1d2b66'], [0.28, '#5a62a8'], [0.44, '#e08a78'], [0.495, '#ffb46a'], [0.53, '#6a5560'], [1, '#3a3440']] },
+};
 
 const LEMAS = ['¡DIMISIÓN!', 'MENOS MÍTINES, MÁS CROQUETAS', '¿Y LO MÍO QUÉ?', 'LA CULPA ES DEL OTRO', 'QUE BAJE EL ALQUILER', 'PROMETER NO ES CURRAR', 'SIESTA YA', 'YO SOLO PASABA', 'NI UNOS NI OTROS'];
 function pancarta(texto, fondo, w = 1.7, h = 0.95) {
@@ -71,21 +79,24 @@ export class Mundo3D {
     const r = (this.r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
     donde.append(r.domElement);
     r.toneMapping = T.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.02;
+    const H = (this.hora = HORAS[m.hora] ?? HORAS.manana);
+    r.toneMappingExposure = H.exp;
+    encender(H.luces);
     this.escena = new T.Scene();
-    this.escena.background = new T.Color('#c4dcea');
-    this.escena.fog = new T.Fog('#c4dcea', 36, 78);
-    this.escena.environment = ambiente(r);
-    this.escena.environmentIntensity = 0.62;
+    this.escena.background = new T.Color(H.cielo);
+    this.escena.fog = new T.Fog(H.cielo, 34, 82);
+    this.escena.environment = ambiente(r, H.pinta);
+    this.escena.environmentIntensity = H.env;
     this.camara = new T.PerspectiveCamera(34, 1, 1, 110);
     this.mira = new T.Vector3(m.salida[0], 0, m.salida[1]);
-    this.escena.add(new T.HemisphereLight('#dfeaff', '#8a7460', 0.7));
-    const sol = (this.sol = new T.DirectionalLight('#ffe0ad', 3.7));
+    this.escena.add(new T.HemisphereLight(...H.hemi));
+    const sol = (this.sol = new T.DirectionalLight(H.sol, H.fuerza));
     sol.castShadow = true;
     sol.shadow.mapSize.set(2048, 2048);
     Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 70 });
     sol.shadow.bias = -0.0008;
     sol.shadow.normalBias = 0.04;
+    sol.shadow.radius = 2.6;
     r.shadowMap.enabled = true;
     r.shadowMap.type = T.PCFShadowMap;
     // El acabado fino, solo con ratón y tarjeta que aguante; «vigilar» lo quita si va justo.
@@ -106,12 +117,31 @@ export class Mundo3D {
     this.medir();
   }
 
+  // Piedra más pulida donde más se pisa; de noche, con algo de humedad.
+  desgaste(humedo) {
+    const t = lienzo(512, 512, (g) => {
+      g.fillStyle = humedo ? '#00a000' : '#00dc00';
+      g.fillRect(0, 0, 512, 512);
+      for (let k = 0; k < 150; k++) { const x = (k * 137) % 512, y = (k * 211) % 512, r = 16 + (k % 9) * 9; const d = g.createRadialGradient(x, y, 2, x, y, r); const v = humedo ? [40, 190][k % 2] : [150, 245][k % 2]; d.addColorStop(0, `rgba(0,${v},0,.5)`); d.addColorStop(1, `rgba(0,${v},0,0)`); g.fillStyle = d; for (const a of [-512, 0, 512]) for (const b of [-512, 0, 512]) { g.save(); g.translate(a, b); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); } }
+    }, false);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(3, 3);
+    return t;
+  }
+  // De noche, tres luces de verdad acompañan al jugador en las farolas más cercanas.
+  alumbrar() {
+    if (!this.focos) return;
+    const { x, z } = this.mira;
+    const cerca = [...this.farolas].sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z));
+    this.focos.forEach((l, k) => { const f = cerca[k]; if (f) l.position.set(f[0], 3.3, f[1] + 0.3); });
+  }
+
   montarBarrio(m, clave) {
     const [x0, z0, x1, z1] = m.limites;
     const tx = new T.CanvasTexture(plano(clave, 32));
     tx.colorSpace = T.SRGBColorSpace;
     tx.anisotropy = 8;
-    const suelo = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), new T.MeshStandardMaterial({ map: tx, bumpMap: tx, bumpScale: 1.5, roughness: 0.86 }));
+    const suelo = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), new T.MeshStandardMaterial({ map: tx, bumpMap: tx, bumpScale: 1.5, roughness: 1, roughnessMap: this.desgaste(m.hora === 'anochecer') }));
     suelo.rotation.x = -Math.PI / 2;
     suelo.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     suelo.receiveShadow = true;
@@ -120,14 +150,52 @@ export class Mundo3D {
     this.escena.add(fuera);
     if (m.mar) this.costa(m);
     // casas de relleno para que el barrio no acabe en el vacío
-    const T2 = ['#e2c39b', '#d9a98b', '#ead9bb', '#cfa98d'];
+    // más allá del seto sigue la ciudad: calle, coches aparcados y acera
+    const fin = m.mar ? m.arena - 7.5 : x1 + 14;
+    const via = lienzo(256, 128, (g) => { g.fillStyle = '#4a4c51'; g.fillRect(0, 0, 256, 128); g.fillStyle = 'rgba(240,238,230,.8)'; g.fillRect(20, 61, 110, 5); g.fillRect(0, 6, 256, 3); g.fillRect(0, 118, 256, 3); for (let k = 0; k < 1500; k++) { g.fillStyle = k % 2 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.07)'; g.fillRect((k * 71.3) % 256, (k * 43.7) % 128, 1.5, 1.5); } });
+    via.wrapS = T.RepeatWrapping;
+    via.repeat.set(16, 1);
+    const calle = new T.Mesh(new T.PlaneGeometry(fin - x0 + 14, 7), new T.MeshStandardMaterial({ map: via, roughness: 0.9 }));
+    calle.rotation.x = -Math.PI / 2;
+    calle.position.set((x0 - 14 + fin) / 2, 0.0, z1 + 6.2);
+    calle.receiveShadow = true;
+    this.escena.add(calle);
+    const fila = new T.Group();
+    ['#f4f1ea', '#7d8890', '#1f2a3c', '#a9322c', '#dfe2e4', '#3d5a80'].forEach((c, k) => { const o = coche(c); o.rotation.y = Math.PI / 2; o.position.set(x0 + 5 + k * 9 + (k % 2) * 2.5, 0, z1 + 3.9); if (o.position.x < fin - 3) fila.add(o); });
+    for (let x = x0; x < fin - 2; x += 6.5) fila.add(copa(1.2, '#47803c', x, 1.9, z1 + 11, x + 90), tubo(0.12, 0.16, 1.4, '#6f5842', x, 0.6, z1 + 11));
+    this.escena.add(fundir(fila, true));
+    const T2 = ['#e6d3b0', '#d8b898', '#ece0c8', '#d3b99c'];
     const relleno = new T.Group();
-    for (let x = x0 - 3, k = 0; x < (m.mar ? 4 : x1 + 8); x += 9, k++) relleno.add(edificio([x, z0 - 9, x + 8.4, z0 - 1.5, 7 + (k % 3), T2[k % 4]], k));
+    for (let x = x0 - 3, k = 0; x < (m.mar ? 4 : x1 + 8); x += 9, k++) if (!m.fondo || x < -22 || x > -1) relleno.add(edificio([x, z0 - 9, x + 8.4, z0 - 1.5, (m.hora === 'mediodia' ? 7 : 10) + (k % 3), T2[k % 4]], k));
     for (let z = z0, k = 0; z < z1; z += 9, k++) for (const x of m.mar ? [x0 - 9] : [x0 - 9, x1 + 1.5]) relleno.add(edificio([x, z, x + 7.5, z + 8.4, 7 + (k % 2), T2[(k + 1) % 4]], k, true));
     for (let x = x0 - 4; x < (m.mar ? m.arena - 7.5 : x1 + 4); x += 1.5) { const s = copa(0.95, x % 2 ? '#3f7a3a' : '#4a8841', x, 0.35, z1 + 1, x + 60); s.scale.y = 0.95; relleno.add(s); }
     this.escena.add(fundir(relleno, true));
 
     this.casas = m.edificios.map((e, i) => { const g = edificio(e, i); this.escena.add(g); return { g, e, k: 1 }; });
+    for (const [t, x, z, w, d, alto] of m.altos ?? []) { const g = fundir(OBJETOS[t]()); g.position.set(x, 0, z); this.escena.add(g); this.casas.push({ g, e: [x - w, z - d, x + w, z + d, alto], k: 1, fina: true }); }
+    if (m.fondo) { // el viejo cauce del Turia, hecho jardín
+      const cesped = lienzo(256, 256, (g) => { g.fillStyle = '#6f9a4a'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 2600; k++) { g.fillStyle = ['rgba(60,100,35,.35)', 'rgba(160,190,95,.3)'][k % 2]; g.fillRect((k * 97) % 256, (k * 61.7) % 256, 2, 4); } });
+      cesped.wrapS = cesped.wrapT = T.RepeatWrapping;
+      cesped.repeat.set(5, 6);
+      const p = new T.Mesh(new T.PlaneGeometry(36, 24), new T.MeshStandardMaterial({ map: cesped, roughness: 0.95 }));
+      p.rotation.x = -Math.PI / 2;
+      p.position.set(-4, 0.01, z0 - 13);
+      p.receiveShadow = true;
+      const verde = new T.Group();
+      for (let k = 0; k < 16; k++) { const o = OBJETOS[['pino', 'cipres', 'arbol', 'mimosa'][k % 4]](k); o.position.set(-21 + ((k * 7.3) % 20), 0, z0 - 2.2 - (k % 5) * 1.7); verde.add(o); }
+      verde.add(caja(34, 0.04, 1.3, '#d8c8a4', -5, 0.03, z0 - 1), copa(1.2, '#47803c', 7, 1.4, z0 - 3.5, 3), copa(1.4, '#3f7a3a', 9.6, 1.5, z0 - 5, 7), copa(1, '#4f8a44', 3, 1, z0 - 4.6, 5), caja(1.3, 0.04, 22, '#d8c8a4', -9, 0.035, z0 - 12));
+      this.escena.add(p, fundir(verde, true));
+    }
+    for (const [t, x, z] of m.fondo ?? []) { const g = fundir(OBJETOS[t]()); g.position.set(x, 0, z); this.escena.add(g); }
+    this.farolas = m.objetos.filter(([t]) => t === 'farola').map(([, x, z]) => [x, z]);
+    if (this.hora.luces > 0.5) {
+      this.focos = [0, 1, 2].map(() => { const l = new T.PointLight('#ffbe72', 34, 11, 1.6); this.escena.add(l); return l; });
+      const halo = lienzo(128, 128, (g) => { const d = g.createRadialGradient(64, 64, 2, 64, 64, 64); d.addColorStop(0, 'rgba(255,205,130,.62)'); d.addColorStop(0.4, 'rgba(255,180,95,.22)'); d.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = d; g.fillRect(0, 0, 128, 128); });
+      const mh = new T.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false });
+      this.charcos = new T.Group();
+      for (const [x, z] of [...this.farolas, ...m.objetos.filter(([t]) => t === 'navidad' || t === 'carlos').map(([, x, z]) => [x, z])]) { const p = new T.Mesh(new T.PlaneGeometry(9, 9), mh); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.07, z); this.charcos.add(p); }
+      this.escena.add(this.charcos);
+    }
     const cosas = new T.Group();
     m.objetos.forEach(([t, x, z, giro], i) => {
       const o = OBJETOS[t](i);
@@ -136,10 +204,13 @@ export class Mundo3D {
       if (giro) o.rotation.y = Math.PI / 2;
       cosas.add(o);
     });
-    this.escena.add(fundir(cosas, true));
+    const puesto = fundir(cosas, true);
+    this.escena.add(puesto);
+    this.bombillas = [];
+    puesto.traverse((o) => { const q = o.material; if (q?.emissive?.getHex()) { q.userData.brilla ??= q.emissiveIntensity; q.emissiveIntensity = q.userData.brilla; this.bombillas.push(q); } });
     this.vida(m);
     for (const [x, z] of m.metro) {
-      const o = juntar(caja(1.7, 0.06, 1.7, '#2a2d33', 0, 0.04, 0), caja(0.1, 0.8, 1.7, '#c0392b', -0.85, 0.4, 0), caja(0.1, 0.8, 1.7, '#c0392b', 0.85, 0.4, 0), tubo(0.06, 0.06, 2.4, '#444', 0.85, 1.2, -0.8));
+      const o = fundir(juntar(caja(1.7, 0.03, 1.9, '#0d0f12', 0, 0.02, 0), ...Array.from({ length: 6 }, (_, k) => caja(1.56, 0.05, 0.27, `#${['b8b3a9', '9a968d', '7b7871', '5d5b56', '413f3c', '2a2928'][k]}`, 0, 0.05 - k * 0.001, 0.78 - k * 0.29)), ...[-1, 1].flatMap((q) => [caja(0.16, 0.72, 2.1, '#c9c4ba', q * 0.9, 0.36, 0), caja(0.2, 0.08, 2.16, '#dcd7cc', q * 0.9, 0.75, 0), caja(0.05, 0.05, 2.1, '#8b9197', q * 0.9, 0.98, 0, CHAPA), ...[-0.9, 0, 0.9].map((e) => caja(0.05, 0.24, 0.05, '#8b9197', q * 0.9, 0.88, e, CHAPA))]), caja(1.96, 0.72, 0.16, '#c9c4ba', 0, 0.36, -1), caja(2, 0.08, 0.2, '#dcd7cc', 0, 0.75, -1), tubo(0.05, 0.06, 2.7, '#3a4046', 0.9, 1.35, -1)));
       const l = cartel(m.parada ?? 'METRO', { fondo: '#2f6fd6', tinta: '#ffffff', alto: 0.6 });
       l.position.set(0.85, 2.7, -0.8);
       o.add(l);
@@ -147,8 +218,9 @@ export class Mundo3D {
       this.escena.add(o);
     }
     for (const [t, x, z] of m.rotulos) {
-      const s = cartel(t);
-      s.position.set(x, 3.1, z + 0.9);
+      const s = cartel(t, { alto: 0.62 });
+      s.material.opacity = 0.93;
+      s.position.set(x, 3, z + 0.9);
       s.renderOrder = 2;
       this.escena.add(s);
     }
@@ -211,7 +283,7 @@ export class Mundo3D {
   vida(m) {
     this.palomas = [];
     const [sx, sz] = m.salida;
-    const fuentes = m.objetos.filter(([t]) => t === 'fuente');
+    const fuentes = m.objetos.filter(([t]) => t === 'fuente' || t === 'alcachofa');
     const corros = [[sx + 5, sz - 1], [sx - 6, sz + 1], ...fuentes.map(([, x, z]) => [x + 3.4, z + 0.5])];
     corros.forEach(([x, z], c) => {
       for (let k = 0; k < 6; k++) {
@@ -371,11 +443,15 @@ export class Mundo3D {
   oscurecer(si) {
     if (this.oscuro === si) return;
     this.oscuro = si;
-    this.escena.fog.color.set(si ? '#0b1026' : '#c4dcea');
-    this.escena.background.set(si ? '#0b1026' : '#c4dcea');
-    this.escena.children.filter((o) => o.isHemisphereLight).forEach((o) => { o.intensity = si ? 0.3 : 0.7; });
-    this.sol.intensity = si ? 0.3 : 3.7;
-    this.escena.environmentIntensity = si ? 0.12 : 0.62;
+    this.escena.fog.color.set(si ? '#0b1026' : this.hora.cielo);
+    this.escena.background.set(si ? '#0b1026' : this.hora.cielo);
+    this.escena.children.filter((o) => o.isHemisphereLight).forEach((o) => { o.intensity = si ? 0.3 : this.hora.hemi[2]; });
+    this.sol.intensity = si ? 0.3 : this.hora.fuerza;
+    this.escena.environmentIntensity = si ? 0.12 : this.hora.env;
+    encender(si ? 0 : this.hora.luces);
+    for (const l of this.focos ?? []) l.visible = !si;
+    for (const q of this.bombillas) q.emissiveIntensity = si ? 0 : q.userData.brilla;
+    if (this.charcos) this.charcos.visible = !si;
   }
   // La manifestación que corta una calle. Gente anónima y pancartas contra el Gobierno, sea el que sea.
   manifestar(corte) {
@@ -472,15 +548,17 @@ export class Mundo3D {
       const tapa = z0 > foco.z - 0.5 && z0 < foco.z + 1.5 + h * 1.1 && foco.x > x0 - 4.5 && foco.x < x1 + 4.5;
       c.k += ((tapa ? Math.min(1, 0.9 / alto) : 1) - c.k) * Math.min(1, dt * 8);
       c.g.scale.y = c.k;
+      if (c.fina) c.g.visible = c.k > 0.4;
     }
-    this.sol.position.set(this.mira.x - (this.vagon ? 4 : 13), 24, this.mira.z + 9);
+    { const [a, b, c] = this.vagon ? [-4, 24, 9] : this.hora.pos; this.sol.position.set(this.mira.x + a, b, this.mira.z + c); }
+    this.alumbrar();
     this.sol.target.position.set(this.mira.x, 0, this.mira.z - 3);
     this.animarVida(dt);
     this.vigilar(dt);
     this.dibujar(this.escena, this.camara);
   }
 
-  dibujar(escena, camara) { if (this.pulido) this.pulido.render(escena, camara); else { this.r.setRenderTarget(null); this.r.render(escena, camara); } }
+  dibujar(escena, camara) { if (this.pulido) this.pulido.render(escena, camara, escena === this.escena && !this.vagon ? this.lejos * 1.02 : 0); else { this.r.setRenderTarget(null); this.r.render(escena, camara); } }
   // El tren frena, entra en la estación y abre las puertas.
   llegar() { this.llega = 0.001; }
 

@@ -28,19 +28,24 @@ const SUAVE = `
 uniform sampler2D t; uniform vec2 paso; varying vec2 u;
 void main(){ float s = 0.; for (int x = -2; x < 2; x++) for (int y = -2; y < 2; y++) s += texture2D(t, u + (vec2(float(x), float(y)) + .5) * paso).r; gl_FragColor = vec4(vec3(s / 16.), 1.); }`;
 const FIN = `
-uniform sampler2D color; uniform sampler2D ao; varying vec2 u;
+uniform sampler2D color; uniform sampler2D ao; uniform sampler2D prof; uniform mat4 proy; uniform float foco; uniform float grano; varying vec2 u;
 vec3 brilla(float n){ vec3 c = textureLod(color, u, n).rgb; return max(c - .95, 0.); }
 void main(){
-  vec3 c = texture2D(color, u).rgb;
+  // lo lejano se desenfoca, como en una foto
+  float dist = proy[3][2] / (texture2D(prof, u).x * 2. - 1. + proy[2][2]);
+  float lod = foco > 0. ? 1.7 * smoothstep(9., 34., dist - foco) : 0.;
+  vec3 c = textureLod(color, u, lod).rgb;
   float o = texture2D(ao, u).r;
   c *= mix(vec3(o), vec3(1.), .12) * mix(vec3(.93, .95, 1.06), vec3(1.), o);
   c += (brilla(2.5) + brilla(3.5) + brilla(4.5) + brilla(5.5)) * .11;
   float g = dot(c, vec3(.299, .587, .114));
-  c = mix(vec3(g), c, 1.08);
+  c = mix(vec3(g), c, .97);
+  c *= mix(vec3(.95, .985, 1.05), vec3(1.035, 1.005, .955), smoothstep(.05, .9, g)); // sombras frías, luces cálidas
   vec2 d = u - .5; c *= 1. - dot(d, d) * .34;
   gl_FragColor = vec4(c, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + grano, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .022;
 }`;
 
 export class Pulido {
@@ -55,7 +60,7 @@ export class Pulido {
     const v = () => ({ value: new T.Vector2() });
     this.mAO = mat(AO, { prof: { value: null }, inv: { value: null }, proy: { value: null }, paso: v() });
     this.mSuave = mat(SUAVE, { t: { value: null }, paso: v() });
-    this.mFin = mat(FIN, { color: { value: null }, ao: { value: null } }, true);
+    this.mFin = mat(FIN, { color: { value: null }, ao: { value: null }, prof: { value: null }, proy: { value: null }, foco: { value: 0 }, grano: { value: 0 } }, true);
   }
   medir(w, h) {
     if (this.w === w && this.h === h) return;
@@ -70,7 +75,7 @@ export class Pulido {
     this.mSuave.uniforms.paso.value.set(1 / a, 1 / b);
   }
   pasar(m, destino) { this.lienzo.material = m; this.r.setRenderTarget(destino); this.r.render(this.esc, this.cam); }
-  render(escena, camara) {
+  render(escena, camara, foco = 0) {
     const { r } = this;
     const t = r.getDrawingBufferSize(new T.Vector2());
     this.medir(t.x, t.y);
@@ -86,6 +91,10 @@ export class Pulido {
     this.pasar(this.mSuave, this.a2);
     this.mFin.uniforms.color.value = this.color.texture;
     this.mFin.uniforms.ao.value = this.a2.texture;
+    this.mFin.uniforms.prof.value = this.color.depthTexture;
+    this.mFin.uniforms.proy.value = camara.projectionMatrix;
+    this.mFin.uniforms.foco.value = foco;
+    this.mFin.uniforms.grano.value = (this.mFin.uniforms.grano.value + 7.3) % 97;
     this.pasar(this.mFin, null);
     r.shadowMap.autoUpdate = sombras;
   }

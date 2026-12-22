@@ -336,7 +336,6 @@ setInterval(pintarReloj, 500);
 
 let ultima = '';
 function pintar() {
-  ambientar(!!nombre && !(codigo && !sesion));
   document.title = vista?.partida?.turno === vista?.yo && vista?.partida && !reparto ? '¡Te toca! Sobremesa' : 'Sobremesa: minijuegos con amigos';
   const foco = document.activeElement?.dataset ?? {};
   let pantalla;
@@ -352,6 +351,7 @@ function pintar() {
   else if (enVagon) { pantalla = 'vagon'; pantallaVagon(); }
   else if (vista.partida) { pantalla = 'mesa'; pantallaMesa(); }
   else { pantalla = 'sala'; pantallaSala(); }
+  if (pantalla !== 'gafe') ambientar(!!nombre && pantalla !== 'alta', { mesa: 'cartas', vagon: 'vagon' }[pantalla]);
   if (pantalla !== ultima) { scrollTo(0, 0); ultima = pantalla; }
   else if (foco.hacer) {
     const s = `[data-hacer="${foco.hacer}"]${foco.carta ? `[data-carta="${foco.carta}"]` : ''}${foco.id ? `[data-id="${foco.id}"]` : ''}`;
