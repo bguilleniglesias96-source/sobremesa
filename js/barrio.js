@@ -1,11 +1,11 @@
 // Calles, edificios y objetos de cada barrio.
 import * as T from '../vendor/three.min.js';
-import { MAPAS } from './mapas.js';
+import { LUGARES } from './mapas.js';
 import { CHAPA, CRISTAL, agua, bola, caja, cono, copa, ensuciar, fundir, juntar, lienzo, malla, tono, tubo } from './materia.js';
 
 // --- Plano del suelo: sirve para el 3D y para el minimapa ---
 export function plano(clave, escala) {
-  const m = MAPAS[clave];
+  const m = LUGARES[clave];
   const [x0, z0, x1, z1] = m.limites;
   const c = document.createElement('canvas');
   c.width = (x1 - x0) * escala;
@@ -110,6 +110,29 @@ export function plano(clave, escala) {
     g.fillStyle = '#c9584a'; g.beginPath(); g.arc(-5, 5, 2.6, 0, 7); g.fill();
     g.fillStyle = m.suelo; g.beginPath(); g.arc(-5, 5, 2.1, 0, 7); g.fill();
   }
+  if (clave === 'trescantos') {
+    const tierra = '#d8c6a0';
+    hierba(10, -28, 26, 54);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const senda = (p, w, color) => { g.strokeStyle = color; g.lineWidth = w; g.beginPath(); p.forEach(([x, z], k) => (k ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); };
+    senda([[9, -4.5], [36, -4.5]], 3.2, tierra);
+    senda([[15.4, -17], [15.4, 7.5], [32.7, 7.5], [32.7, -16.5], [15.4, -16.5], [14.5, -18]], 2, tierra);
+    senda([[25, 7.5], [25, 22]], 2.6, tierra); senda([[31, -16], [31, -20]], 3.4, tierra); senda([[9, 21], [25, 21.5]], 2, tierra);
+    // anillo verde: el carril bici
+    senda([[11.3, -29], [11.3, 27]], 1.7, '#b4513d');
+    for (let z = -27; z < 26; z += 2.4) { g.fillStyle = '#f3ead8'; g.fillRect(11.25, z, 0.1, 1.1); }
+    calzada(-36, 0.9, 40, 4.2); calzada(4, -28, 4.2, 54);
+    for (let x = -35; x < 2; x += 3) { g.fillStyle = '#f4f1e8'; g.fillRect(x, 2.9, 1.6, 0.18); }
+    for (let z = -27; z < 26; z += 3) { g.fillStyle = '#f4f1e8'; g.fillRect(6, z, 0.18, 1.6); }
+    rayas(-17.6, 0.9, 2.4, 4.2, 5); rayas(4, -7, 4.2, 1.8, 6, true); rayas(4, 6.3, 4.2, 1.8, 6, true);
+    // plazas de granito con cenefas
+    for (const [x, z, q] of [[-15, -8, 6.6], [-15.5, 13.5, 2.6]]) for (let k = 3; k > 0; k--) { g.fillStyle = k % 2 ? '#b9ab97' : '#ddd3c2'; g.beginPath(); g.arc(x, z, (q * k) / 3 + 1.2, 0, 7); g.fill(); }
+    // vías y balasto
+    g.fillStyle = '#8c8378'; g.fillRect(-36, -28, 26, 4.2);
+    for (let x = -36; x < -10; x += 0.9) { g.fillStyle = '#5b4a3c'; g.fillRect(x, -27.4, 0.4, 3); }
+    g.fillStyle = '#c9ccd0'; g.fillRect(-36, -26.9, 26, 0.16); g.fillRect(-36, -25.3, 26, 0.16);
+    g.fillStyle = '#e6b83a'; g.fillRect(-36, -23.9, 26, 0.3);
+  }
   // acera clara y sombra de contacto alrededor de los edificios
   for (const [a, b, c2, d] of m.edificios) {
     g.fillStyle = 'rgba(255,246,226,.38)';
@@ -138,6 +161,8 @@ export function plano(clave, escala) {
 }
 
 // --- Fachadas ---
+const hojas = ['#4f9a4b', '#5fae55', '#428a48'];
+
 // Cada textura lleva su mapa de brillo: el cristal refleja el cielo y la pared no.
 const fachadas = new Map();
 function pintar(w, h, pinta) {
@@ -186,6 +211,19 @@ function fachada(color, tipo) {
         g.beginPath(); g.arc(48, 47, 13, Math.PI, 0); g.fill();
         vidrio(g, 35, 47, 26, 34);
         g.fillStyle = '#efe0c4'; g.fillRect(47, 34, 2, 47); g.fillRect(35, 58, 26, 1.6);
+      } else if (tipo === 'ladrillo') {
+        // ladrillo visto con terraza y toldo verde o naranja: el bloque de toda la vida
+        for (let j = 0; j < 24; j++) for (let i = -1; i < 13; i++) { g.fillStyle = tono(color, 0.84 + (((i * 7 + j * 13 + q * 5) % 9) + 9) % 9 * 0.035); g.fillRect(i * 8 + (j % 2) * 4 + 0.4, j * 4 + 0.4, 7.4, 3.4); }
+        g.fillStyle = 'rgba(40,22,14,.5)'; g.fillRect(12, 14, 72, 60);
+        vidrio(g, 16, 20, 40, 50, '#3a4d5c'); vidrio(g, 60, 20, 20, 30, '#3a4d5c');
+        g.fillStyle = '#e9e4d8'; g.fillRect(35, 20, 2.4, 50); g.fillRect(16, 18, 64, 2.4);
+        if (q === 1) { g.fillStyle = '#dcd5c5'; for (let y = 20; y < 52; y += 3) g.fillRect(16, y, 40, 2.3); }
+        if (q === 2) { g.fillStyle = 'rgba(255,214,140,.7)'; g.fillRect(16, 20, 40, 50); }
+        const lona = q % 2 ? '#2f7a4a' : '#d9772e';
+        for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? tono(lona, 1.25) : lona; g.fillRect(12 + i * 8, 11, 8, q === 3 ? 24 : 11); }
+        g.fillStyle = tono(color, 0.72); g.fillRect(10, 72, 76, 17);
+        g.fillStyle = '#e4dccb'; g.fillRect(8, 69, 80, 4);
+        g.fillStyle = '#e4dccb'; g.fillRect(0, 92, 96, 4);
       } else {
         // balcón: recerco de piedra, contraventanas de lamas, cristal y barandilla
         g.fillStyle = 'rgba(60,35,20,.28)'; g.fillRect(26, 14, 46, 70);
@@ -298,6 +336,34 @@ function costillas(w, d, h) {
   }
   return g;
 }
+// Estación: marquesina de acero, vestíbulo de cristal y el rótulo rojo.
+function estacion(w, d, h) {
+  const g = juntar(caja(w - 1.4, h - 0.6, d - 1.2, '#7fa9ba', 0, (h - 0.6) / 2, -0.2, { transparent: true, opacity: 0.55, ...CRISTAL }), caja(w, 0.2, d, '#c3beb4', 0, 0.1, 0), caja(w + 1.4, 0.3, d + 1.6, '#e9ecec', 0, h - 0.2, 0, { roughness: 0.4, metalness: 0.4 }), caja(w + 1.42, 0.12, d + 1.62, '#c8202f', 0, h - 0.42, 0));
+  for (let i = 0; i <= 7; i++) for (const z of [-1, 1]) g.add(tubo(0.09, 0.09, h - 0.3, '#6d747b', -w / 2 + 0.3 + (i * (w - 0.6)) / 7, (h - 0.3) / 2, (z * d) / 2, CHAPA));
+  for (let i = 0; i < 5; i++) g.add(caja(0.5, 1.1, 0.35, i % 2 ? '#c8202f' : '#e9ecec', -w / 2 + 3 + i * 1.7, 0.75, d / 2 - 0.9), caja(0.36, 0.26, 0.04, '#1c3c52', -w / 2 + 3 + i * 1.7, 1.02, d / 2 - 0.7, { emissive: '#2a7fa8' }));
+  g.add(caja(4.6, 0.8, 0.14, '#c8202f', 0, h + 0.4, d / 2 + 0.6), letrero('CERCANÍAS · TRES CANTOS', 4.4, 0.6, '#c8202f', '#ffffff', 0, h + 0.4, d / 2 + 0.68), bola(0.42, '#c8202f', -w / 2 + 1.2, h + 0.5, d / 2 + 0.4), letrero('C', 0.5, 0.5, '#c8202f', '#ffffff', -w / 2 + 1.2, h + 0.5, d / 2 + 0.84));
+  return g;
+}
+// Ayuntamiento: volumen claro, pórtico y banderas.
+function ayuntamiento(w, d, h) {
+  const b = '#efeae0';
+  const g = juntar(caja(w, h, d, b, 0, h / 2, 0), caja(w + 0.5, 0.3, d + 0.5, '#fbf8f1', 0, h, 0), caja(w * 0.36, h + 1.7, d * 0.6, '#c0674a', 0, (h + 1.7) / 2, -0.4), caja(w * 0.4, 0.25, d * 0.66, '#fbf8f1', 0, h + 1.8, -0.4));
+  for (const z of [-1, 1]) for (let i = 0; i < 9; i++) if (Math.abs(i - 4) > 1) for (let p = 0; p < 2; p++) g.add(caja(0.85, 1.35, 0.1, '#34495a', -w / 2 + 0.9 + (i * (w - 1.8)) / 8, 1.35 + p * 2.05, (z * d) / 2 + z * 0.02, CRISTAL), caja(1.05, 0.12, 0.24, '#fbf8f1', -w / 2 + 0.9 + (i * (w - 1.8)) / 8, 0.6 + p * 2.05, (z * d) / 2 + z * 0.06));
+  for (const z of [-1, 1]) {
+    g.add(caja(w * 0.36, 2.5, 0.1, '#3d5466', 0, 1.4, (z * d) / 2 + z * 0.03, CRISTAL), caja(w * 0.42, 0.25, 1.1, '#fbf8f1', 0, 2.8, (z * d) / 2 + z * 0.5));
+    for (const x of [-1, -0.33, 0.33, 1]) g.add(tubo(0.13, 0.13, 2.7, '#fbf8f1', x * w * 0.19, 1.35, (z * d) / 2 + z * 0.9));
+    [['#c8202f', '#f2c230', '#c8202f'], ['#c8202f', '#c8202f', '#c8202f'], ['#24468f', '#24468f', '#24468f']].forEach((l, k) => { const x = (k - 1) * 0.9; g.add(tubo(0.03, 0.03, 1.7, '#b9bec6', x, 3.7, (z * d) / 2 + z * 0.85), ...l.map((c, j) => caja(0.62, 0.15, 0.03, c, x + 0.33, 4.4 - j * 0.15, (z * d) / 2 + z * 0.85))); });
+  }
+  g.add(letrero('AYUNTAMIENTO', 3.6, 0.5, '#c0674a', '#fff6e4', 0, h + 0.9, d * 0.3 - 0.37));
+  return g;
+}
+function letrero(texto, w, h, fondo, tinta, x, y, z) {
+  const t = lienzo(512, Math.round((512 * h) / w), (g, a, b) => { g.fillStyle = fondo; g.fillRect(0, 0, a, b); g.fillStyle = tinta; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${b * 0.72}px Gabarito, sans-serif`; g.fillText(texto, a / 2, b * 0.53, a - 20); });
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: 0.6 }));
+  m.position.set(x, y, z);
+  return m;
+}
+export { letrero };
 // Acuario: el agua se ve por el cristal; los peces los pone la escena, que son los que se mueven.
 function tanque(w, d, h) {
   const g = juntar(caja(w, 0.5, d, '#d9e2e2', 0, 0.25, 0), caja(w - 0.3, h - 0.9, d - 0.3, '#2f9cc4', 0, h / 2, 0, { transparent: true, opacity: 0.42, roughness: 0.05, metalness: 0.2 }), caja(w - 0.5, 0.15, d - 0.5, '#d8c594', 0, 0.55, 0));
@@ -311,8 +377,9 @@ function tanque(w, d, h) {
 export function edificio([x0, z0, x1, z1, h, color, tipo], n, sencillo) {
   const w = x1 - x0;
   const d = z1 - z0;
-  if (tipo === 'costillas' || tipo === 'tanque') {
-    const f = fundir(tipo === 'tanque' ? tanque(w, d, h) : costillas(w, d, h), true);
+  const propio = { costillas, tanque, estacion, ayuntamiento }[tipo];
+  if (propio) {
+    const f = fundir(propio(w, d, h), true);
     f.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     return f;
   }
@@ -343,6 +410,28 @@ export function edificio([x0, z0, x1, z1, h, color, tipo], n, sencillo) {
     g.add(caja(w - 1, 0.35, d - 1, '#8e949c', 0, h + 0.25, 0));
     for (let i = 0; i < 3; i++) g.add(caja(1.1, 0.7, 0.9, '#d5d9dd', -w / 4 + (i * w) / 4, h + 0.7, (i % 2 ? 1 : -1) * d * 0.16));
     if (tipo === 'torre') g.add(tubo(0.07, 0.1, 2.6, '#c0392b', w / 4, h + 1.6, 0));
+  }
+  // vida a pie de calle: faroles, letreros, macetas, cajas de fruta y pizarras pegados a la pared
+  if (!sencillo && base) {
+    for (let i = 0, x = -w / 2 + 1; x < w / 2 - 0.6; i++, x += 2.3) {
+      const c = (i * 7 + n * 3) % 6;
+      const z = d / 2 + 0.24;
+      if (c === 0) g.add(caja(0.5, 0.75, 0.05, '#23312b', x, 0.4, z + 0.05), caja(0.56, 0.05, 0.3, '#8a6242', x, 0.03, z), ...[0, 1, 2].map((k) => caja(0.3 - k * 0.06, 0.03, 0.01, '#f4f1e8', x, 0.62 - k * 0.14, z + 0.08)));
+      if (c === 1) for (const k of [0, 1]) g.add(caja(0.5, 0.22, 0.34, '#b98a52', x + k * 0.55, 0.15, z), ...[0, 1, 2, 3, 4].map((q) => bola(0.085, [['#d8344f', '#f28a1c'], ['#7fb04a', '#f2d13a']][k][q % 2], x + k * 0.55 - 0.17 + (q % 3) * 0.17, 0.3, z - 0.07 + Math.floor(q / 3) * 0.15)));
+      if (c === 2 || c === 5) g.add(tubo(0.2, 0.15, 0.36, '#a5583d', x, 0.18, z), copa(0.28, hojas[i % 3], x, 0.55, z, i + n));
+      if (c === 3) g.add(tubo(0.17, 0.15, 0.62, '#4a5a52', x, 0.32, z, CHAPA), tubo(0.19, 0.19, 0.06, '#33403a', x, 0.65, z));
+      if (i % 2 && normal) g.add(caja(0.05, 0.05, 0.4, '#23242a', x, base + 0.75, d / 2 + 0.2), caja(0.17, 0.26, 0.17, '#fff1b8', x, base + 0.56, d / 2 + 0.38, { emissive: '#c89a3a' }), cono(0.16, 0.12, '#23242a', x, base + 0.76, d / 2 + 0.38));
+    }
+  }
+  if (tipo === 'ladrillo' && !sencillo) {
+    const vanos = Math.max(1, Math.round(w / 3)), pisos = Math.max(1, Math.round((h - base) / 3)), alto = (h - base) / pisos;
+    for (const s of [-1, 1]) for (let i = 0; i < vanos; i++) for (let p = 0; p < pisos; p++) {
+      const x = -w / 2 + ((i + 0.5) * w) / vanos, y = base + p * alto;
+      const lona = (i + p + n) % 2 ? '#2f7a4a' : '#d9772e';
+      g.add(caja(2.3, 0.62, 0.1, tono(color, 0.8), x, y + alto * 0.17, s * (d / 2 + 0.55)), caja(2.3, 0.1, 0.62, '#d9d0c0', x, y + 0.06, s * (d / 2 + 0.28)), caja(2.36, 0.07, 0.16, '#e4dccb', x, y + alto * 0.17 + 0.33, s * (d / 2 + 0.55)));
+      if ((i * 3 + p + n) % 3 !== 1) { const t = caja(2.2, 0.04, 0.85, lona, x, y + alto * 0.83, s * (d / 2 + 0.36)); t.rotation.x = s * 0.55; g.add(t); }
+      if ((i + p * 2 + n) % 3 === 0) g.add(copa(0.2, hojas[p % 3], x + 0.6, y + alto * 0.17 + 0.45, s * (d / 2 + 0.52), i + p));
+    }
   }
   // relieve en la cara que se ve: balcones y toldos
   if (!sencillo && (normal || tipo === 'grande') && tipo !== 'ministerio') {
@@ -380,7 +469,6 @@ export function edificio([x0, z0, x1, z1, h, color, tipo], n, sencillo) {
 }
 
 // --- Objetos ---
-const hojas = ['#4f9a4b', '#5fae55', '#428a48'];
 const AGUA = agua('#3f9db8', [2, 2]);
 // Carrocería con forma de coche, no de caja.
 export function coche(color) {
@@ -583,6 +671,76 @@ export const OBJETOS = {
     for (let k = 0; k < 4; k++) g.add(malla(new T.TorusGeometry(1.76, 0.07, 6, 20, Math.PI), '#f2f4f2', 0, 1.1, -2.9 + k * 1.95), caja(0.12, 1.1, 0.14, '#f2f4f2', -1.76, 0.55, -2.9 + k * 1.95), caja(0.12, 1.1, 0.14, '#f2f4f2', 1.76, 0.55, -2.9 + k * 1.95));
     return g;
   },
+  peral(n) { return juntar(tubo(0.62, 0.62, 0.05, '#5c4632', 0, 0.04, 0), tubo(0.09, 0.16, 1.7, '#6a5140', 0, 0.85, 0), copa(0.78, '#f4eef0', 0, 2.2, 0, n), copa(0.55, '#e9e6d8', 0.42, 2.7, 0.15, n + 3), copa(0.5, '#cfe0b4', -0.42, 1.95, 0.2, n + 5)); },
+  tortugas() {
+    const g = juntar(tubo(2.4, 2.5, 0.55, '#c9bfae', 0, 0.27, 0), tubo(2.15, 2.15, 0.1, AGUA, 0, 0.52, 0), tubo(0.75, 0.95, 0.8, '#b9ab97', 0, 0.5, 0), tubo(0.9, 0.9, 0.12, '#d8cebd', 0, 0.94, 0));
+    const tortuga = (x, y, z, q, giro) => {
+      const c = malla(new T.SphereGeometry(0.42, 16, 10, 0, 7, 0, 1.6).scale(1, 0.75, 1.2), '#4d6b3f', 0, 0.1, 0, { roughness: 0.4, metalness: 0.3 });
+      const t = juntar(c, ...[0, 1, 2, 3, 4, 5].map((k) => bola(0.12, '#6b8a52', Math.cos(k * 1.05) * 0.24, 0.3, Math.sin(k * 1.05) * 0.3)), bola(0.17, '#8aa06a', 0, 0.2, 0.62), ...[[-0.36, 0.3], [0.36, 0.3], [-0.36, -0.3], [0.36, -0.3]].map(([a, b]) => { const p = bola(0.13, '#8aa06a', a, 0.07, b); p.scale.set(1.2, 0.5, 1.3); return p; }), ...[-1, 1].map((k) => bola(0.03, '#111', k * 0.08, 0.27, 0.75)));
+      t.scale.setScalar(q); t.position.set(x, y, z); t.rotation.y = giro;
+      return t;
+    };
+    g.add(tortuga(0, 1, 0, 1.15, 0.5), tortuga(1.5, 0.5, 0.7, 0.6, 2), tortuga(-1.45, 0.5, 0.75, 0.6, -1.2), tortuga(0.1, 0.5, 1.6, 0.55, 0.2));
+    return g;
+  },
+  // La peseta: moneda gigante de pie sobre la fuente
+  peseta() {
+    const oro = { roughness: 0.28, metalness: 0.75 };
+    const cara = (z, giro) => { const t = lienzo(256, 256, (g) => { g.fillStyle = '#c9a24a'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#8a6a22'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke(); g.fillStyle = '#7a5c1a'; g.textAlign = 'center'; g.font = '900 120px Gabarito'; g.fillText('1', 128, 150); g.font = '800 34px Gabarito'; g.fillText('PESETA', 128, 196); g.font = '700 22px Gabarito'; g.fillText('★ ★ ★', 128, 58); }); const m = new T.Mesh(new T.CircleGeometry(1.25, 40), new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 3, ...oro })); m.position.set(0, 2.1, z); m.rotation.y = giro; return m; };
+    const canto = malla(new T.CylinderGeometry(1.28, 1.28, 0.26, 48).rotateX(Math.PI / 2), '#b98f36', 0, 2.1, 0, oro);
+    return juntar(tubo(1.6, 1.7, 0.5, '#c9bfae', 0, 0.25, 0), tubo(1.4, 1.4, 0.08, AGUA, 0, 0.5, 0), caja(0.9, 0.6, 0.6, '#b9ab97', 0, 0.65, 0), canto, cara(0.135, 0), cara(-0.135, Math.PI));
+  },
+  // Los tres cantos que dan nombre al pueblo
+  cantos() {
+    const roca = (r, x, z, alto, s) => { const g = new T.IcosahedronGeometry(r, 3); const p = g.attributes.position; const v = new T.Vector3(); for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k); const q = 1 + 0.09 * Math.sin(v.x * 4 + s) * Math.sin(v.y * 5 + s) + 0.06 * Math.sin(v.z * 7 - s * 2) + 0.03 * Math.sin(v.x * 15 + v.y * 11); p.setXYZ(k, v.x * q, v.y * q * alto, v.z * q); } g.computeVertexNormals(); return malla(g, ['#a39c90', '#948c80', '#b0a89a'][s % 3], x, r * alto * 0.72, z); };
+    return juntar(roca(1.05, -1.5, 0, 1.15, 1), roca(1.3, 0.2, -0.1, 1.35, 2), roca(0.95, 1.75, 0.1, 1, 3), ...[-2.2, -0.7, 1, 2.3].map((x, k) => copa(0.26, hojas[k % 3], x, 0.18, 0.95, k)));
+  },
+  lago(n) {
+    const f = new T.Shape();
+    for (let k = 0; k <= 60; k++) { const a = (k / 60) * Math.PI * 2; const q = (v, p) => Math.sign(v) * Math.abs(v) ** p; const x = q(Math.cos(a), 0.55) * 6.95 * (1 + 0.012 * Math.sin(a * 7 + n)), y = q(Math.sin(a), 0.55) * 4.15 * (1 + 0.02 * Math.sin(a * 5 + n)); k ? f.lineTo(x, y) : f.moveTo(x, y); }
+    const orilla = new T.ExtrudeGeometry(f, { depth: 0.12, bevelEnabled: true, bevelSize: 0.16, bevelThickness: 0.1, bevelSegments: 2 }).rotateX(-Math.PI / 2);
+    const lamina = new T.ExtrudeGeometry(f, { depth: 0.02, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(0.965, 1, 0.955);
+    const uv = lamina.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 3.4, uv.getY(k) / 3.4);
+    const g = juntar(malla(orilla, '#a89a80', 0, 0, 0), malla(lamina, AGUA, 0, 0.225, 0));
+    for (let k = 0; k < 18; k++) { const a = k * 2.1 + n; const x = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.55 * 6.3, z = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.55 * 3.6; if (k % 3) for (let j = 0; j < 5; j++) { const t = cono(0.03, 0.9 + (j % 3) * 0.25, '#7a9a4a', x + Math.sin(j * 2) * 0.16, 0.6, z + Math.cos(j * 3) * 0.12); t.rotation.z = Math.sin(j * 4) * 0.16; g.add(t); } else g.add(tubo(0.3, 0.3, 0.02, '#5a8a45', x * 0.8, 0.26, z * 0.75), bola(0.08, '#f6c6d6', x * 0.8, 0.32, z * 0.75)); }
+    return g;
+  },
+  patos: () => new T.Group(),
+  puente() {
+    const g = new T.Group();
+    for (let k = 0; k < 46; k++) g.add(caja(0.29, 0.07, 2.6, ['#a97b4c', '#9c6f42', '#b48656'][k % 3], -6.9 + k * 0.307, 0.05, 0));
+    for (const z of [-1.28, 1.28]) { g.add(caja(14.2, 0.09, 0.1, '#7d5632', 0, 0.95, z), caja(14.2, 0.06, 0.07, '#7d5632', 0, 0.55, z)); for (let k = 0; k <= 9; k++) g.add(caja(0.12, 1, 0.12, '#6b4a2b', -7 + k * 1.555, 0.5, z)); }
+    return g;
+  },
+  depuradora() {
+    const g = juntar(tubo(1.05, 1.35, 8.4, '#c9b79a', 0, 4.2, 0), tubo(1.75, 1.2, 0.9, '#b8674b', 0, 8.6, 0), tubo(1.85, 1.85, 0.16, '#e4dccb', 0, 9.1, 0), tubo(1.35, 1.35, 1.1, '#6f97a8', 0, 9.7, 0, CRISTAL), tubo(1.75, 1.75, 0.2, '#b8674b', 0, 10.3, 0), cono(1.5, 0.9, '#7a4433', 0, 10.8, 0), tubo(0.04, 0.04, 1.4, '#d7dade', 0, 11.7, 0));
+    for (let k = 0; k < 6; k++) g.add(tubo(1.12 + (6 - k) * 0.035, 1.14 + (6 - k) * 0.035, 0.12, '#b8674b', 0, 1 + k * 1.3, 0), caja(0.3, 0.6, 0.1, '#34495a', 0, 1.6 + k * 1.3, 1.22 - k * 0.035, CRISTAL));
+    return g;
+  },
+  escenario() {
+    const g = juntar(caja(6.8, 0.6, 3.4, '#3a3d45', 0, 0.3, 0), caja(6.9, 0.08, 3.5, '#8a6a48', 0, 0.62, 0), caja(6.6, 3, 0.12, '#1d2440', 0, 2.1, -1.55), letrero('VELADAS EN EL LAGO', 5.6, 0.8, '#1d2440', '#ffd75a', 0, 2.75, -1.47));
+    for (const x of [-3.2, 3.2]) { g.add(caja(0.18, 4, 0.18, '#9aa0a8', x, 2, 1.4, CHAPA), caja(0.18, 4, 0.18, '#9aa0a8', x, 2, -1.4, CHAPA), caja(0.8, 1.5, 0.6, '#17181c', x * 0.92, 1.35, 1.1), tubo(0.24, 0.24, 0.04, '#3c3f47', x * 0.92, 1.6, 1.42).rotateX(Math.PI / 2)); }
+    g.add(caja(6.8, 0.2, 0.2, '#9aa0a8', 0, 4, 1.4, CHAPA), ...['#ff5a6e', '#ffd75a', '#7fd0ff', '#8fe07a', '#ff9ad0'].map((c, k) => cono(0.2, 0.36, c, -2.4 + k * 1.2, 3.75, 1.4, { emissive: c })));
+    g.add(tubo(0.42, 0.42, 0.5, '#c8202f', 0, 0.95, -0.6), tubo(0.26, 0.26, 0.3, '#c8202f', -0.6, 1.15, -0.4), tubo(0.33, 0.33, 0.02, '#e6b445', 0.65, 1.5, -0.5, CHAPA), tubo(0.02, 0.02, 1.2, '#b9bec6', 1.6, 1.2, 0.5), bola(0.07, '#17181c', 1.6, 1.85, 0.5));
+    return g;
+  },
+  bici(n) {
+    const c = ['#2f9e5b', '#d8344f', '#2f6fd6'][n % 3];
+    const barra = (x0, y0, x1, y1, q = 0.03) => { const l = Math.hypot(x1 - x0, y1 - y0); const m = tubo(q, q, l, c, (x0 + x1) / 2, (y0 + y1) / 2, 0, CHAPA); m.rotation.z = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2; return m; };
+    return juntar(...[-0.55, 0.55].flatMap((x) => [malla(new T.TorusGeometry(0.33, 0.035, 8, 28), '#1c1d21', x, 0.36, 0), ...[0, 1, 2, 3].map((k) => { const r = caja(0.62, 0.008, 0.008, '#c9ced6', x, 0.36, 0); r.rotation.z = k * 0.785; return r; })]), barra(-0.55, 0.36, -0.15, 0.82), barra(-0.15, 0.82, 0.38, 0.82), barra(-0.05, 0.36, 0.38, 0.82), barra(-0.05, 0.36, -0.18, 0.95), barra(-0.55, 0.36, -0.05, 0.36), barra(0.55, 0.36, 0.36, 0.98), caja(0.26, 0.06, 0.13, '#1c1d21', -0.2, 0.98, 0), caja(0.05, 0.05, 0.5, '#1c1d21', 0.36, 1, 0), caja(0.06, 0.5, 0.06, '#8b9098', 0.1, 0.25, 0.22));
+  },
+  moto: (n) => juntar(...[-0.6, 0.6].map((x) => malla(new T.TorusGeometry(0.24, 0.085, 10, 24), '#1c1d21', x, 0.32, 0)), malla(new T.SphereGeometry(0.4, 18, 12).scale(1.35, 0.62, 0.42), ['#2bb3b8', '#d8344f', '#f0b429'][n % 3], -0.3, 0.62, 0, CHAPA), caja(0.62, 0.1, 0.3, '#2b2320', -0.3, 0.88, 0), (() => { const m = caja(0.12, 0.85, 0.34, ['#2bb3b8', '#d8344f', '#f0b429'][n % 3], 0.45, 0.72, 0, CHAPA); m.rotation.z = 0.3; return m; })(), caja(0.5, 0.07, 0.3, '#33363c', 0.1, 0.3, 0), caja(0.05, 0.05, 0.62, '#1c1d21', 0.32, 1.14, 0), bola(0.1, '#fff6d8', 0.5, 0.98, 0, { emissive: '#8a7a50' })),
+  semaforo: () => juntar(tubo(0.05, 0.07, 2.6, '#33403a', 0, 1.3, 0), caja(0.26, 0.76, 0.22, '#1c211f', 0, 2.75, 0), ...[['#ff4a3a', 3], ['#5a4a1a', 2.75], ['#1f4a2a', 2.5]].map(([c, y]) => bola(0.085, c, 0, y, 0.1, { emissive: c === '#ff4a3a' ? '#ff2a1a' : '#000000' }))),
+  contenedor: (n) => juntar(caja(1.3, 0.95, 0.95, ['#2f7a4a', '#f0b429', '#2f6fd6'][n % 3], 0, 0.65, 0), caja(1.36, 0.14, 1, tono(['#2f7a4a', '#f0b429', '#2f6fd6'][n % 3], 0.7), 0, 1.18, 0), ...[-0.5, 0.5].map((x) => tubo(0.09, 0.09, 0.9, '#1c1d21', x, 0.1, 0).rotateX(Math.PI / 2))),
+  columpio() {
+    const g = juntar(caja(3, 0.09, 0.09, '#d8344f', 0, 2.1, 0), caja(3.6, 0.03, 2, '#c9825f', 0, 0.02, 0));
+    for (const x of [-1.45, 1.45]) for (const s of [-1, 1]) { const p = tubo(0.05, 0.05, 2.25, '#2f6fd6', x, 1.05, s * 0.35); p.rotation.x = s * -0.32; g.add(p); }
+    for (const x of [-0.6, 0.6]) g.add(caja(0.45, 0.06, 0.2, '#f0b429', x, 0.6, 0), ...[-0.2, 0.2].map((q) => tubo(0.012, 0.012, 1.5, '#b9bec6', x + q, 1.35, 0)));
+    return g;
+  },
+  asientos: () => new T.Group(),
+  barra: () => new T.Group(),
   tren() {
     const g = juntar(caja(16, 1.5, 1.7, '#f7f7f4', 0, 1.1, 0), ...Array.from({ length: 9 }, (_, i) => caja(1.2, 0.5, 1.74, '#33404d', -6.4 + i * 1.6, 1.35, 0)), caja(15.4, 0.2, 1.3, '#dfe3e6', 0, 1.95, 0), caja(16.04, 0.16, 1.74, '#8b4fc4', 0, 0.75, 0), caja(16, 0.3, 1.4, '#3a3d44', 0, 0.2, 0));
     return g;

@@ -4,6 +4,7 @@ import { nuevaPartida, actuar, multar, decidirBot, jugadorActual, vistaPartida }
 import { sacarNombre } from './bots.js';
 import { Partida } from './gafe.js';
 import { MAPAS } from './mapas.js';
+import { Espera } from './espera.js';
 import { decir } from './frases.js';
 import { aspectoDeBot, limpiarAspecto } from './personaje.js';
 
@@ -17,6 +18,10 @@ export const TIEMPO_UNO = 5000;
 const TIEMPO_AUSENTE = 6000;
 const REPARTO = 4000; // lo que tarda en verse el reparto; nadie juega mientras tanto
 
+// El Gafe: lo que tarda el tren en llegar y lo que dura la presentación de personajes.
+export const VIAJE = 4200;
+export const INTRO = 6500;
+
 export const limpiarNombre = (n) => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 export class Sala {
@@ -26,7 +31,11 @@ export class Sala {
       jugadores: [], anfitrion: null, acumular: false, partida: null, limite: 0, serie: 1, ronda: 0, listo: 0, uno: {}, charla: [], mapa: 'sol', porCabeza: 5, alMundo: () => {},
     });
     this.relojes = [];
+    this.espera = null;
   }
+
+  // Lo que se mueve en tiempo real: el vagón de espera o la calle.
+  mundo(id) { return this.partida ? this.partida.mundo(id) : this.espera?.mundo(id); }
 
   get max() { return JUEGOS[this.juego].max; }
 
@@ -163,7 +172,7 @@ export class Sala {
         if (this.partida) this.jugadores = this.jugadores.filter((j) => j.presente || this.juega(j.id));
         if (this.jugadores.length < JUEGOS[this.juego].min) return;
         if (this.juego === 'gafe') {
-          this.partida = new Partida({ mapa: this.mapa, porCabeza: this.porCabeza, jugadores: this.jugadores.map((j) => ({ id: j.id, bot: j.bot || !j.presente })) });
+          this.partida = new Partida({ mapa: this.mapa, porCabeza: this.porCabeza, intro: (this.partida ? INTRO : VIAJE + INTRO) * this.ritmo, jugadores: this.jugadores.map((j) => ({ id: j.id, bot: j.bot || !j.presente })) });
           this.ronda++;
           this.listo = 0;
           break;
@@ -181,7 +190,8 @@ export class Sala {
         this.jugadores = this.jugadores.filter((j) => j.presente);
         break;
       default:
-        if (this.juego === 'gafe') { if (!this.partida || !this.accionGafe(() => this.partida.accion(id, a))) return; break; }
+        if (this.juego === 'gafe' && !this.partida) { if (a.tipo === 'mueve') this.espera?.mover(id, a); return; }
+        if (this.juego === 'gafe') { if (!this.accionGafe(() => this.partida.accion(id, a))) return; break; }
         if (!this.partida || Date.now() < this.listo || !this.aplicar(id, a)) return;
     }
     this.cambio();
@@ -229,6 +239,14 @@ export class Sala {
   programar() {
     this.parar();
     const p = this.partida;
+    if (!p && this.juego === 'gafe') {
+      const tipo = MAPAS[this.mapa].espera;
+      this.espera ??= new Espera(tipo);
+      this.espera.poner(tipo);
+      this.espera.sincronizar(this.jugadores);
+      this.relojes.push(setInterval(() => { this.espera.tick(); this.alMundo(); }, 100));
+      return;
+    }
     if (!p || p.ganador) { this.limite = 0; this.jugadaVista = null; this.uno = {}; return; }
 
     if (this.juego === 'gafe') {

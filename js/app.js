@@ -43,6 +43,8 @@ let aspecto;
 try { aspecto = limpiarAspecto(JSON.parse(localStorage.getItem('sobremesa.aspecto')) ?? aspectoAlAzar()); } catch { aspecto = aspectoAlAzar(); }
 poner(localStorage, 'sobremesa.aspecto', JSON.stringify(aspecto));
 let gafe = null; // pantalla de «El Gafe», mientras se juega
+let espera = null; // y la del vagón, mientras se espera
+let sin3D = false;
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -84,7 +86,7 @@ function pantallaAlta() {
 
 const FICHAS = [
   { id: 'ultima', lema: 'Quédate sin cartas antes que nadie. Y di «¡Uno!» cuando te quede una.', alt: 'Mesa de terciopelo verde con cartas de joyas' },
-  { id: 'gafe', lema: 'Haced misiones por Sol, Atocha, Nuevos Ministerios o la playa de Valencia. Uno de vosotros trae mala suerte.', alt: 'Personajes en 3D paseando por la Puerta del Sol' },
+  { id: 'gafe', lema: 'Haced misiones por Sol, Atocha, Nuevos Ministerios, Tres Cantos o la playa de Valencia. Uno de vosotros trae mala suerte.', alt: 'Personajes en 3D paseando por la Puerta del Sol' },
 ];
 function pantallaMenu() {
   app.innerHTML = `<main class="portada">
@@ -106,20 +108,38 @@ function pantallaMenu() {
   document.getElementById('nombre').addEventListener('change', (e) => { const n = limpiarNombre(e.target.value); if (n) { nombre = n; poner(localStorage, 'sobremesa.nombre', n); } });
 }
 
+const barraGafe = () => `<button class="enlace" data-hacer="compartir" aria-label="Sala ${vista.codigo}. Invitar a amigos">Sala <strong>${vista.codigo}</strong></button>
+      ${mandos()}<button class="enlace" data-hacer="salir" title="${vista.yo === vista.anfitrion ? 'Cerrar sala' : 'Salir'}">Salir</button>`;
+
+// El 3D pesa: solo se descarga al entrar en una sala de «El Gafe».
+function pantallaVagon() {
+  if (espera) { espera.actualizar?.(vista); return; }
+  let cancelado = false;
+  app.innerHTML = '<main class="pagina centro"><div class="hoja"><h2>Subiendo al vagón</h2></div></main>';
+  espera = { cerrar() { cancelado = true; } };
+  import('./esperaui.js').then(({ PantallaEspera }) => {
+    if (cancelado) return;
+    espera = new PantallaEspera(app, { enviar: (a) => sesion?.enviar(a), barra: barraGafe() });
+    espera.actualizar(vista);
+  }).catch((e) => { console.error(e); espera = null; sin3D = true; pintar(); avisar('Este navegador no puede con el 3D.'); });
+}
 function pantallaGafe() {
   if (gafe) { gafe.actualizar?.(vista); return; }
-  // El 3D pesa: solo se descarga al jugar.
+  // Si estábamos en el vagón, primero llega a la estación.
+  if (espera) {
+    if (espera.partir && vista.partida.fase === 'intro' && !espera.sale) { espera.partir(vista.partida.quedan, () => { espera?.cerrar(); espera = null; if (vista?.partida) pintar(); }); return; }
+    if (espera.sale && vista.partida.fase === 'intro') return;
+    espera.cerrar();
+    espera = null;
+  }
   let cancelado = false;
-  app.innerHTML = '<main class="pagina centro"><div class="hoja"><h2>Montando el barrio</h2></div></main>';
+  app.innerHTML = '<main class="gafe g-carga"><h2>Montando el barrio</h2></main>';
   gafe = { cerrar() { cancelado = true; } };
-  import('./gafeui.js').then(({ PantallaGafe }) => {
+  import('./gafeui.js').then(({ PantallaGafe }) => new Promise((si) => { requestAnimationFrame(() => setTimeout(() => si(PantallaGafe), 30)); })).then((PantallaGafe) => {
     if (cancelado) return;
-    const mando = vista.yo === vista.anfitrion;
-    const barra = `<button class="enlace" data-hacer="compartir" aria-label="Sala ${vista.codigo}. Invitar a amigos">Sala <strong>${vista.codigo}</strong></button>
-      ${mandos()}<button class="enlace" data-hacer="salir" title="${mando ? 'Cerrar sala' : 'Salir'}">Salir</button>`;
-    gafe = new PantallaGafe(app, { enviar: (a) => sesion?.enviar(a), barra });
+    gafe = new PantallaGafe(app, { enviar: (a) => sesion?.enviar(a), barra: barraGafe() });
     gafe.actualizar(vista);
-  }).catch(() => { gafe = null; avisar('No se ha podido cargar el 3D. Recarga la página.'); });
+  }).catch((e) => { console.error(e); gafe = null; avisar('No se ha podido cargar el 3D. Recarga la página.'); });
 }
 
 function pantallaEspera() {
@@ -321,12 +341,15 @@ function pintar() {
   const foco = document.activeElement?.dataset ?? {};
   let pantalla;
   const enGafe = vista?.partida?.tipo === 'gafe';
+  const enVagon = vista?.juego === 'gafe' && !vista.partida && !!sesion && !sin3D;
   if (!enGafe && gafe) { gafe.cerrar(); gafe = null; }
-  document.body.classList.toggle('jugando-gafe', enGafe);
+  if (!enGafe && !enVagon && espera) { espera.cerrar(); espera = null; }
+  document.body.classList.toggle('jugando-gafe', enGafe || enVagon);
   if (codigo && !sesion) { pantalla = 'alta'; pantallaAlta(); }
   else if (!sesion) { pantalla = 'menu'; pantallaMenu(); }
   else if (!vista) { pantalla = 'espera'; pantallaEspera(); }
   else if (enGafe) { pantalla = 'gafe'; pantallaGafe(); }
+  else if (enVagon) { pantalla = 'vagon'; pantallaVagon(); }
   else if (vista.partida) { pantalla = 'mesa'; pantallaMesa(); }
   else { pantalla = 'sala'; pantallaSala(); }
   if (pantalla !== ultima) { scrollTo(0, 0); ultima = pantalla; }
@@ -490,7 +513,7 @@ function abrirSala(anfitrion) {
   if (!globalThis.Peer) return avisar('No se ha cargado la conexión. Recarga la página.');
   history.replaceState(null, '', `#sala=${codigo}`);
   const datos = { codigo, juego: juegoNuevo, token, aspecto, nombre, alVer, alEstado, alHablar: recibirMensaje, alCharla: ponerCharla,
-    alMundo: (m) => gafe?.mundo?.(m),
+    alMundo: (m) => (vista?.partida ? gafe : espera)?.mundo?.(m),
     alFuera: (motivo) => { volverAlMenu(); avisar(motivo); } };
   vista = null;
   sesion = anfitrion ? serAnfitrion(datos) : serInvitado(datos);

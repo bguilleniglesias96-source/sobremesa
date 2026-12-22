@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPAS, Rejilla, libre, solidos } from '../js/mapas.js';
 import { Partida } from '../js/gafe.js';
+import { Espera } from '../js/espera.js';
+import { VEHICULOS } from '../js/mapas.js';
 import { FRASES } from '../js/frases.js';
 import { FAMOSOS } from '../js/bots.js';
 import { aspectoDeBot, limpiarAspecto } from '../js/personaje.js';
@@ -26,7 +28,7 @@ test('las partidas de bots acaban y ganan unos y otros', () => {
   let tiempo = 0;
   for (let i = 0; i < 90; i++) {
     let t = 0;
-    const p = new Partida({ mapa: Object.keys(MAPAS)[i % 4], jugadores: gente(5 + (i % 6)), ahora: 0 });
+    const p = new Partida({ mapa: Object.keys(MAPAS)[i % 5], jugadores: gente(5 + (i % 6)), ahora: 0 });
     while (!p.ganador && t < 3e6) { t += 200; p.tick(t); }
     assert.ok(p.ganador, 'no termina');
     g[p.ganador]++;
@@ -143,5 +145,30 @@ test('todas las frases son de alguien de la lista de bots y caben en el chat', (
   for (const [n, l] of Object.entries(FRASES)) {
     assert.ok(FAMOSOS.includes(n), n);
     l.forEach((f) => assert.ok(f.length <= 120));
+  }
+});
+
+test('la presentación bloquea el juego hasta que se baja del tren', () => {
+  const p = new Partida({ mapa: 'trescantos', jugadores: gente(6), ahora: 0, intro: 8000 });
+  assert.equal(p.vista('j0', 0).fase, 'intro');
+  assert.equal(p.vista('j0', 0).quedan, 8000);
+  assert.equal(p.accion('j0', { tipo: 'urgencia' }, 4000), false);
+  assert.equal(p.tick(7900), false);
+  assert.equal(p.tick(8000), true);
+  assert.equal(p.fase, 'calle');
+});
+
+test('en el vagón nadie atraviesa asientos ni se teletransporta, y se mudan al cambiar de vehículo', () => {
+  for (const k of Object.keys(VEHICULOS)) {
+    const e = new Espera(k);
+    e.sincronizar([{ id: 'a', bot: false, presente: true }, { id: 'b', bot: true, presente: true }]);
+    for (let t = 0; t < 60000; t += 100) { e.tick(t); assert.ok(libre(k, solidos(k), e.j.b.x, e.j.b.z, 0.4), k); }
+    const { x, s } = e.j.a;
+    e.mover('a', { x: x + 9, z: 0, s }, 100);
+    assert.equal(e.j.a.x, x);
+    assert.equal(e.j.a.s, s + 1);
+    assert.equal(e.mundo('a').j.length, 1);
+    e.sincronizar([{ id: 'a', bot: false, presente: true }]);
+    assert.equal(e.mundo('a').j.length, 0);
   }
 });

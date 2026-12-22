@@ -53,8 +53,8 @@ export function serAnfitrion({ codigo, juego, token, nombre, aspecto, alVer, alE
     : new Sala({ codigo, juego, alCambiar: difundir, alHablar: repetir });
   yo = sala.entrar(token, nombre, aspecto).id;
   sala.alMundo = () => {
-    for (const [con, e] of enlaces) if (e.id && con.open) con.send({ t: 'mundo', m: sala.partida.mundo(e.id) });
-    alMundo(sala.partida.mundo(yo));
+    for (const [con, e] of enlaces) if (e.id && con.open) con.send({ t: 'mundo', m: sala.mundo(e.id) });
+    alMundo(sala.mundo(yo));
   };
   difundir();
   alCharla(sala.charla);

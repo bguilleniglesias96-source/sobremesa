@@ -7,12 +7,13 @@ const COMPRA = {
   calamares: { pide: 'Monta el bocadillo de calamares', si: ['🥖 Pan', '🦑 Calamares', '🍋 Limón'], no: ['🍫 Chocolate', '🍌 Plátano', '🍓 Fresa'] },
   cafe: { pide: 'Pide para la oficina', si: ['☕ Cortado', '🥪 Pincho', '💧 Agua'], no: ['🍾 Champán', '🍕 Pizza', '🍦 Helado'] },
   paella: { pide: 'Echa solo lo que lleva una paella valenciana', si: ['🍚 Arroz', '🍗 Pollo', '🫘 Garrofón'], no: ['🌭 Chorizo', '🍕 Piña', '🧀 Queso'] },
+  pan: { pide: 'El recado de la panadería', si: ['🥖 Barra', '🥐 Cruasanes', '🍩 Rosquillas'], no: ['🔩 Tornillos', '🐟 Merluza', '🧦 Calcetines'] },
   libro: { pide: 'Encuentra los libros de la lista', si: ['📕 Fortunata y Jacinta', '📗 Luces de bohemia', '📘 La colmena'], no: ['📒 Guía de teléfonos', '📓 Agenda de 1998', '📙 Manual del vídeo'] },
 };
 
 export const MAPAS = {
   sol: {
-    nombre: 'Sol', lema: 'Del Oso y el Madroño a Doña Manolita',
+    nombre: 'Sol', espera: 'metro', lema: 'Del Oso y el Madroño a Doña Manolita',
     cortes: [['Preciados', -14, -21, -9, -18], ['Carmen', -1, -17, 4, -14], ['Mayor', -25, 3, -22, 8], ['Alcalá', 22.5, -5, 25.5, 0]], suelo: '#d9cdb8', acera: '#c9baa0',
     limites: [-36, -34, 36, 23], salida: [0, 3],
     edificios: [
@@ -50,7 +51,7 @@ export const MAPAS = {
     ],
   },
   ministerios: {
-    nombre: 'Nuevos Ministerios', lema: 'Entre la Castellana y las torres de AZCA',
+    nombre: 'Nuevos Ministerios', espera: 'metro', lema: 'Entre la Castellana y las torres de AZCA',
     cortes: [['la Castellana', 1, -20, 21, -17.5], ['Raimundo Fernández Villaverde', -19, -9, -16, -3], ['Orense', -29, -21, -25, -18]], suelo: '#c9ccd0', acera: '#b4b8be',
     limites: [-34, -36, 34, 30], salida: [9, 0],
     edificios: [
@@ -86,7 +87,7 @@ export const MAPAS = {
     ],
   },
   atocha: {
-    nombre: 'Atocha', lema: 'La estación, los museos y la Cuesta de Moyano',
+    nombre: 'Atocha', espera: 'cercanias', lema: 'La estación, los museos y la Cuesta de Moyano',
     cortes: [['el Paseo del Prado', -4, -21, 9, -18.5], ['la Ronda de Atocha', -16.5, 1, -13.5, 9], ['la Cuesta de Moyano', 17.5, -22, 20, -16]], suelo: '#d6cfc4', acera: '#c3b9aa',
     limites: [-36, -30, 34, 33], salida: [-5, 4],
     edificios: [
@@ -121,7 +122,7 @@ export const MAPAS = {
     ],
   },
   valencia: {
-    nombre: 'Valencia', lema: 'La Malvarrosa, el Oceanogràfic y mucha paella', suelo: '#ddd8cc', acera: '#cfc8b8', mar: 31, arena: 18,
+    nombre: 'Valencia', espera: 'autobus', lema: 'La Malvarrosa, el Oceanogràfic y mucha paella', suelo: '#ddd8cc', acera: '#cfc8b8', mar: 31, arena: 18,
     cortes: [['el Paseo Marítimo', 11, -12, 18, -9.5], ['el túnel de los tiburones', -25, -2.5, -21.5, 0], ['la playa', 18, 4.5, 34, 7]],
     limites: [-38, -28, 34, 24], salida: [-4, 5],
     edificios: [
@@ -156,14 +157,61 @@ export const MAPAS = {
       { t: 'Enciende la mascletà', x: -5, z: 6.5, j: 'memoria', d: { pide: 'Repite el orden de los truenos', cosas: ['💥', '🎆', '🧨', '🎇'] } },
     ],
   },
+  trescantos: {
+    nombre: 'Tres Cantos', lema: 'De la estación al lago del Parque Central', suelo: '#d5cbbb', acera: '#c4bbab', espera: 'cercanias',
+    cortes: [['el puente del lago', 17, -5.8, 31, -3.2], ['la Avenida de Viñuelas', 2, -11.5, 17, -8.5], ['la Plaza del Ayuntamiento', -18, 8, -13, 11]],
+    limites: [-36, -28, 36, 26], salida: [-14, -2],
+    edificios: [
+      [-30, -23, -16, -18, 3.6, '#dfe5e6', 'estacion'], [-9, -27, -2, -18, 11, '#b9866a', 'torre'],
+      [-36, -14, -25, -3, 8, '#b8674b', 'ladrillo'], [-6, -13, 2, -4, 7, '#c4805f', 'ladrillo'],
+      [-31, 8, -18, 15, 5, '#efeae0', 'ayuntamiento'], [-13, 8, -2, 16, 5, '#c06a4c', 'ladrillo'], [-36, 19, -20, 26, 7, '#cf9a78', 'ladrillo'], [-15, 20, -2, 26, 7, '#b8674b', 'ladrillo'],
+    ],
+    calles: [
+      ['PLAZA DE LA ESTACIÓN', -23, -14.8], ['PLAZA CENTRAL', -19.5, -9.5], ['AVENIDA DE LOS ENCUARTES', -20, 3], ['AVENIDA DE VIÑUELAS', 6, 13, 1],
+      ['PLAZA DEL AYUNTAMIENTO', -24, 17], ['PARQUE CENTRAL', 24, 9], ['ANILLO VERDE', 11.3, 17, 1],
+    ],
+    objetos: [
+      ['tren', -23, -26], ['tortugas', -15, -8], ['peseta', -15.5, 13.5], ['cantos', 14.5, -20], ['lago', 24, -10], ['lago', 24, 1.2], ['puente', 24, -4.5], ['depuradora', 31, -20],
+      ['escenario', 25, 17], ['patos', 24, -10], ['patos', 25, 1.2],
+      ...[-20, -10, -21.5, -8.5].map((x, k) => ['peral', x, [-5, -5, -11.5, -15][k]]), ['peral', -33, -.8], ['peral', -12, -13], ['peral', -18, -16],
+      ...[[12, -26], [20, -25], [25, -23], [35, -25], [33.5, -14], [34.5, -7], [33.5, 0], [34.5, 7], [16, 8], [20, 11.5], [31, 9.5], [34, 14], [32, 22], [18.5, 22.5], [14, 14], [14.5, -14], [35, 20]].map(([x, z]) => ['arbol', x, z]),
+      ['bici', 13, -2.6], ['bici', 13, -1.4], ['columpio', 15.5, 19], ['terraza', -8.5, -15.5], ['terraza', -22, -1.2], ['banco', -17.5, -5], ['banco', -12, -5.2], ['banco', 15, 4], ['banco', 32, -3], ['quiosco', -10.5, -10.5],
+      ['farola', -19, -13], ['farola', -9.5, -1.2], ['farola', -23, 7], ['farola', 14, -8], ['farola', 14, 10], ['farola', 33, -10], ['buzon', -7.5, -1.5], ['contenedor', -34, 7], ['contenedor', -32.4, 7], ['semaforo', 2.6, 6.3], ['semaforo', 9, .2], ['moto', -4, 6.8],
+    ],
+    metro: [[-12.5, -18], [10, 21], [-34, 16.5]], parada: 'CERCANÍAS',
+    rotulos: [['Estación de Cercanías', -23, -18.5], ['Plaza Central', -15, -6.5], ['Ayuntamiento', -24.5, 8], ['Casa de la Cultura', -7.5, 8], ['Fuente de la Peseta', -15.5, 14.5], ['Los tres cantos', 14.5, -18.8], ['Lago', 24, -7.5], ['Torre del Parque', 31, -18.5], ['Recinto Ferial', 25, 18.5], ['Edificio La Encina', -5.5, -18.5], ['Panadería', -30.5, -3]],
+    misiones: [
+      { t: 'Saca el billete de Cercanías', x: -23, z: -16.6, j: 'numero', d: { pide: 'Marca el código de tu billete', n: 4 } },
+      { t: 'Compra el pan en el sector', x: -30.5, z: -1.8, j: 'compra', d: COMPRA.pan },
+      { t: 'Cuenta las tortugas de la fuente', x: -15, z: -4.9, j: 'cuenta', d: { pide: '¿Cuántas tortugas hay?', cosa: '🐢', otra: '🐸' } },
+      { t: 'Empadrónate en el Ayuntamiento', x: -24.5, z: 6.6, j: 'numero', d: { pide: 'Marca tu número de turno', n: 5 } },
+      { t: 'Saca libros de la Casa de la Cultura', x: -7.5, z: 6.6, j: 'compra', d: COMPRA.libro },
+      { t: 'Foto a la fuente de la Peseta', x: -15.5, z: 17.2, j: 'foto', d: { pide: 'Dispara con la peseta en el centro', cosa: '🪙' } },
+      { t: 'Da de comer a los patos', x: 15.4, z: -10.5, j: 'toques', d: { pide: 'Echa 10 trocitos de lechuga', cosa: '🥬', n: 10 } },
+      { t: 'Infla la rueda de la bici', x: 13.2, z: 0.6, j: 'aguanta', d: { pide: 'Mantén pulsado y suelta en lo dorado', cosa: '🚲', boton: 'Inflar' } },
+      { t: 'Afina las Veladas del Lago', x: 25, z: 20.6, j: 'memoria', d: { pide: 'Repite el ensayo de la banda', cosas: ['🎸', '🥁', '🎺', '🎹'] } },
+      { t: 'Busca un milano desde la torre', x: 31, z: -17, j: 'foto', d: { pide: 'Dispara cuando pase por el centro', cosa: '🦅' } },
+    ],
+  },
 };
 
 // Hueco que ocupa cada objeto (medio ancho, medio fondo). Los que no salen se pueden pisar.
-const BULTO = { oso: [1, .8], caballo: [1.2, 1], mariblanca: [.7, .7], cercanias: [1.8, 1], navidad: [1.5, 1.5], fuente: [2.2, 2.2], farola: [.25, .25], banco: [.9, .4], quiosco: [.9, .8], arbol: [.4, .4], taxi: [.9, 1.7], arco: [.5, .5], estanque: [4, 2.5], esqueleto: [.8, 1], jardin: [3.5, 6], caseta: [1.2, .7], flores: [1.8, 1], tren: [8, 1], terraza: [1.1, 1.1], maceta: [.45, .45], buzon: [.35, .35], ojo: [5, 2.6], concha: [4, 3.4], delfines: [4.6, 3], agua: [3, 1.8], palmera: [.35, .35], sombrilla: [.2, .2], socorrista: [.9, .9], red: [.15, 2.6], chiringuito: [1.9, 1.1], barca: [1, 1.9], castillo: [.7, .6], naranjo: [.4, .4] };
+const BULTO = { oso: [1, .8], caballo: [1.2, 1], mariblanca: [.7, .7], cercanias: [1.8, 1], navidad: [1.5, 1.5], fuente: [2.2, 2.2], farola: [.25, .25], banco: [.9, .4], quiosco: [.9, .8], arbol: [.4, .4], taxi: [.9, 1.7], arco: [.5, .5], estanque: [4, 2.5], esqueleto: [.8, 1], jardin: [3.5, 6], caseta: [1.2, .7], flores: [1.8, 1], tren: [8, 1], terraza: [1.1, 1.1], maceta: [.45, .45], buzon: [.35, .35], ojo: [5, 2.6], concha: [4, 3.4], delfines: [4.6, 3], agua: [3, 1.8], palmera: [.35, .35], sombrilla: [.2, .2], socorrista: [.9, .9], red: [.15, 2.6], chiringuito: [1.9, 1.1], barca: [1, 1.9], castillo: [.7, .6], naranjo: [.4, .4], tortugas: [2.4, 2.4], peseta: [1.6, 1.6], cantos: [2.6, 1.3], lago: [7, 4.2], depuradora: [1.5, 1.5], escenario: [3.4, 1.7], peral: [.4, .4], bici: [.9, .3], columpio: [1.5, .8], contenedor: [.7, .6], semaforo: [.2, .2], moto: [.9, .4], asientos: [1.35, .55], barra: [.12, .12] };
+
+// Donde se espera a que llegue todo el mundo: dentro del vehículo que os lleva al barrio.
+export const VEHICULOS = {
+  metro: { nombre: 'Metro', limites: [-11.5, -3.1, 11.5, 3.4], salida: [0, 0.4] },
+  cercanias: { nombre: 'Cercanías', limites: [-11.5, -3.1, 11.5, 3.4], salida: [0, 0.4] },
+  autobus: { nombre: 'Autobús', limites: [-9.5, -3.1, 9.5, 3.4], salida: [0, 0.4] },
+};
+for (const [k, v] of Object.entries(VEHICULOS)) Object.assign(v, { interior: k, edificios: [], calles: [], metro: [], rotulos: [], misiones: [], objetos: [
+  ...[-9.4, -4.7, 4.7, 9.4].filter((x) => Math.abs(x) < v.limites[2] - 1.4).map((x) => ['asientos', x, -2.35]), ...[-7, -2.35, 2.35, 7].map((x) => ['barra', x, 0.9]),
+] });
+export const LUGARES = { ...MAPAS, ...VEHICULOS };
 
 export const RADIO = 0.45;
 export function solidos(clave) {
-  const m = MAPAS[clave];
+  const m = LUGARES[clave];
   return [...(m.mar ? [[m.mar, m.limites[1], m.limites[2], m.limites[3]]] : []), ...m.edificios.map(([a, b, c, d]) => [a, b, c, d]),
     ...m.objetos.filter(([t]) => BULTO[t]).map(([t, x, z, g]) => {
       const [w, d] = g ? [...BULTO[t]].reverse() : BULTO[t];
@@ -171,7 +219,7 @@ export function solidos(clave) {
     })];
 }
 export function libre(clave, lista, x, z, r = RADIO) {
-  const [a, b, c, d] = MAPAS[clave].limites;
+  const [a, b, c, d] = LUGARES[clave].limites;
   if (x < a + r || z < b + r || x > c - r || z > d - r) return false;
   return !lista.some((s) => x > s[0] - r && x < s[2] + r && z > s[1] - r && z < s[3] + r);
 }
@@ -189,7 +237,7 @@ export const conCorte = (lista, corte, x, z) =>
 // Cuadrícula para que los bots encuentren el camino.
 export class Rejilla {
   constructor(clave, corte) {
-    const [a, b, c, d] = MAPAS[clave].limites;
+    const [a, b, c, d] = LUGARES[clave].limites;
     Object.assign(this, { x0: a, z0: b, w: c - a, h: d - b, campos: new Map() });
     const lista = [...solidos(clave), ...(corte ? [corte] : [])];
     this.paso = new Uint8Array(this.w * this.h);

@@ -3,6 +3,7 @@ import { Mundo3D, plano } from './gafe3d.js';
 import { ROPA } from './personaje.js';
 import { MAPAS, conCorte, mover, solidos } from './mapas.js';
 import { ALCANCE, CERCA, VELOCIDAD } from './gafe.js';
+import { Mandos } from './mandos.js';
 import { abrirMision, cerrarMision, hayMision } from './misiones.js';
 import { abrirChat, colocar, hayBocadillos, mostrarBocadillo } from './chat.js';
 import { decir } from './frases.js';
@@ -38,12 +39,10 @@ export class PantallaGafe {
       <div class="g-palanca"><i></i></div>
       <div class="g-acciones"></div>
       <div class="g-noche" hidden></div><div class="g-propaganda" aria-hidden="true" hidden>${Array.from({ length: 22 }, (_, k) => `<span style="left:${(k * 37) % 92}%;--y:${((k * 53) % 100) / 100};animation-delay:${-(k * 0.61) % 4}s;rotate:${((k * 29) % 40) - 20}deg">${PROPAGANDA[k % PROPAGANDA.length]}</span>`).join('')}</div>
-      <p class="g-nota" role="status"></p><div class="g-cine" hidden><p></p></div>
+      <p class="g-nota" role="status"></p><div class="g-cine" hidden><p></p></div><div class="g-intro" hidden></div>
       <div class="g-panel" hidden></div>
     </main>`;
     this.q = (s) => raiz.querySelector(s);
-    this.teclas = new Set();
-    this.dir = { x: 0, z: 0 };
     this.pos = null;
     this.salto = -1;
     this.mund = { j: [], e: [] };
@@ -63,52 +62,17 @@ export class PantallaGafe {
   color = (id) => ROPA[this.aspecto(id).ropa];
 
   controles() {
-    const suelta = () => { this.teclas.clear(); this.palanca = null; };
-    const MAPA_TECLAS = { arrowup: 'u', w: 'u', arrowdown: 'd', s: 'd', arrowleft: 'l', a: 'l', arrowright: 'r', d: 'r' };
-    const escribe = (e) => e.target.matches?.('input, textarea');
-    this.abajo = (e) => {
-      if (escribe(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-      const k = e.key.toLowerCase();
-      if (MAPA_TECLAS[k] && !hayMision()) { this.teclas.add(MAPA_TECLAS[k]); e.preventDefault(); }
-      if (e.repeat || hayMision() || e.target.closest?.('button')) return;
-      const cuales = { e: ['reanimar', 'denunciar', 'mision'], ' ': ['reanimar', 'denunciar', 'mision'], q: ['gafar', 'inspeccionar'], f: ['metro'], r: ['sabotear', 'urgencia'] }[k];
-      const b = cuales?.map((g) => this.q(`.g-acciones [data-g="${g}"]:not(:disabled)`)).find(Boolean);
-      if (b) { e.preventDefault(); this.hacer(b.dataset.g, b); }
-    };
-    this.arriba = (e) => { const t = MAPA_TECLAS[e.key.toLowerCase()]; if (t) this.teclas.delete(t); };
-    addEventListener('keydown', this.abajo);
-    addEventListener('keyup', this.arriba);
-    addEventListener('blur', suelta);
+    this.mandos = new Mandos(this.q('.g3d'), this.q('.g-palanca'), {
+      parado: hayMision,
+      alPulsar: (k, e) => {
+        const cuales = { e: ['reanimar', 'denunciar', 'mision'], ' ': ['reanimar', 'denunciar', 'mision'], q: ['gafar', 'inspeccionar'], f: ['metro'], r: ['sabotear', 'urgencia'] }[k];
+        const b = cuales?.map((g) => this.q(`.g-acciones [data-g="${g}"]:not(:disabled)`)).find(Boolean);
+        if (b) { e.preventDefault(); this.hacer(b.dataset.g, b); }
+      },
+    });
+    this.suelta = this.mandos.suelta;
     this.alMedir = () => this.m3?.medir();
     addEventListener('resize', this.alMedir);
-    this.suelta = suelta;
-
-    // La palanca aparece donde apoyas el dedo.
-    const zona = this.q('.g3d');
-    const pal = this.q('.g-palanca');
-    zona.onpointerdown = (e) => {
-      if (this.palanca) return;
-      this.palanca = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-      zona.setPointerCapture(e.pointerId);
-      Object.assign(pal.style, { left: `${e.clientX}px`, top: `${e.clientY}px` });
-      pal.classList.add('activa');
-      if (document.activeElement?.matches('input')) document.activeElement.blur();
-    };
-    zona.onpointermove = (e) => {
-      if (this.palanca?.id !== e.pointerId) return;
-      const dx = e.clientX - this.palanca.x;
-      const dy = e.clientY - this.palanca.y;
-      const l = Math.hypot(dx, dy) || 1;
-      const t = Math.min(1, l / 46);
-      Object.assign(this.palanca, { dx: (dx / l) * t, dy: (dy / l) * t });
-      pal.firstElementChild.style.transform = `translate(${(dx / l) * t * 40}px, ${(dy / l) * t * 40}px)`;
-    };
-    zona.onpointerup = zona.onpointercancel = (e) => {
-      if (this.palanca?.id !== e.pointerId) return;
-      this.palanca = null;
-      pal.classList.remove('activa');
-      pal.firstElementChild.style.transform = '';
-    };
     this.raiz.onclick = (e) => { const b = e.target.closest('[data-g]'); if (b && !b.disabled) this.hacer(b.dataset.g, b); };
     this.q('.g-mini').onclick = () => this.abrirMapa();
   }
@@ -160,12 +124,17 @@ export class PantallaGafe {
     if (this.ronda !== v.ronda) {
       this.ronda = v.ronda;
       this.m3?.cerrar();
+      clearTimeout(this.relojFinal);
+      clearTimeout(this.finalEspera);
+      this.q('.g-intro').hidden = true;
+      this.raiz.firstElementChild.classList.remove('rodando');
       cerrarMision();
       this.m3 = new Mundo3D(this.q('.g3d'), p.mapa, this.aspecto, this.esBot);
       this.sol = solidos(p.mapa);
       this.pos = null;
       this.salto = -1;
-      this.cartaHasta = Date.now() + 7500;
+      this.finalVisto = false;
+      this.presentado = false;
       this.avisoVisto = 0;
       this.muerteVista = 0;
       this.finCine();
@@ -225,9 +194,55 @@ export class PantallaGafe {
       this.suelta();
       if (p.fase === 'reunion') { tocar('turno'); vibrar([90, 60, 90]); abrirChat(true, false); }
       if (p.fase === 'calle') abrirChat(false);
-      if (p.fase === 'fin') { const gano = (p.ganador === 'gafes') === (p.papel === 'gafe'); tocar(p.papel && gano ? 'gana' : 'fin'); }
     }
+    // En un móvil lento el barrio tarda en montarse: aun así, la presentación se ve al menos unos segundos.
+    if (!this.presentado && (p.fase === 'intro' || (p.fase === 'calle' && p.recien))) { this.presentar(p); this.introHasta = Date.now() + 9000; }
+    if (this.presentado === true && !['intro', 'calle'].includes(p.fase)) this.finIntro();
+    if (p.fase === 'fin' && !this.finalVisto) this.empezarFinal(p);
     this.pintarPanel();
+  }
+
+  // Todos en fila y tú en el centro, con lo que te ha tocado ser.
+  presentar(p) {
+    this.presentado = true;
+    const gafe = p.papel === 'gafe';
+    this.m3.presentar(gafe ? p.gafes : p.orden, this.v.yo, gafe);
+    const c = this.q('.g-intro');
+    const o = p.oficio && OFICIO[p.oficio];
+    const otros = p.gafes.filter((i) => i !== this.v.yo).map((i) => esc(this.nombre(i)));
+    const n = p.cuantosGafes;
+    c.className = `g-intro ${gafe ? 'malo' : ''}`;
+    c.innerHTML = `<div class="i-alto"><h2>${gafe ? 'Eres el gafe' : p.papel ? (o ? o[0] : 'Eres vecino') : 'Estás mirando'}</h2>
+        <p>${gafe ? (otros.length ? `Tu cómplice es ${otros.join(' y ')}.` : 'Nadie más lo sabe.') : `Hay <b>${n === 1 ? 'un gafe' : `${n} gafes`}</b> entre vosotros.`}</p></div>
+      <p class="i-bajo">${gafe ? 'Tumba a quien pilles solo, disimula y líala con «Sabotear».' : p.papel ? `${o ? `${o[1]} ` : ''}Haz las misiones marcadas en amarillo y, si ves a alguien en el suelo, da la voz.` : 'Juegas en la próxima partida.'}</p>`;
+    c.hidden = false;
+    this.raiz.firstElementChild.classList.add('rodando');
+    tocar(gafe ? 'susto' : 'telon');
+  }
+  finIntro() {
+    this.presentado = 'ya';
+    this.m3.cortar();
+    this.q('.g-intro').hidden = true;
+    this.raiz.firstElementChild.classList.remove('rodando');
+    if (this.v.partida?.fase === 'calle') tocar('turno');
+    this.pintarPanel();
+  }
+  // La escena de quien gana se queda detrás; el resultado sale cuando ya se ha visto.
+  empezarFinal(p) {
+    this.finalVisto = true;
+    this.finalListo = false;
+    if (this.relojesCine) { this.finalEspera = setTimeout(() => { if (this.v.partida?.fase === 'fin') { this.finCine(); this.finalVisto = false; this.actualizar(this.v); } }, 3700); return; }
+    this.q('.g-intro').hidden = true;
+    const gano = p.papel && (p.ganador === 'gafes') === (p.papel === 'gafe');
+    this.m3.terminar(p.ganador, p.orden.map((id) => ({ id, yo: id === this.v.yo, gafe: p.gafes.includes(id) })));
+    tocar(!p.papel || gano ? 'gana' : 'fin');
+    const c = this.q('.g-intro');
+    c.className = `g-intro final ${p.ganador === 'gafes' ? 'malo' : ''}`;
+    c.innerHTML = `<div class="i-alto"><h2>${!p.papel ? (p.ganador === 'gafes' ? 'Ganan los gafes' : 'Ganan los vecinos') : gano ? '¡Victoria!' : 'Derrota'}</h2>
+      <p>${p.ganador === 'gafes' ? 'La mala suerte se queda en el barrio.' : p.progreso >= 1 ? 'Todas las misiones hechas. ¡Fiesta en la plaza!' : 'Gafe descubierto. ¡Fiesta en la plaza!'}</p></div>`;
+    c.hidden = false;
+    this.raiz.firstElementChild.classList.add('rodando');
+    this.relojFinal = setTimeout(() => { if (this.v.partida?.fase !== 'fin') return; this.finalListo = true; c.hidden = true; this.raiz.firstElementChild.classList.remove('rodando'); this.pintarPanel(); }, 5200);
   }
 
   empezarCine(arma) {
@@ -246,6 +261,7 @@ export class PantallaGafe {
     ];
   }
   finCine() {
+    if (this.relojesCine) this.m3?.cortar();
     this.relojesCine?.forEach(clearTimeout);
     this.relojesCine = null;
     const c = this.q('.g-cine');
@@ -287,15 +303,13 @@ export class PantallaGafe {
     if (!this.m3) return;
     const p = this.v.partida;
     const yo = this.v.yo;
-    if (this.pos && p.fase === 'calle' && !hayMision()) {
-      let dx = (this.teclas.has('r') ? 1 : 0) - (this.teclas.has('l') ? 1 : 0);
-      let dz = (this.teclas.has('d') ? 1 : 0) - (this.teclas.has('u') ? 1 : 0);
-      if (this.palanca) { dx = this.palanca.dx; dz = this.palanca.dy; }
-      const l = Math.hypot(dx, dz);
-      if (l > 0.12) {
-        const v = (VELOCIDAD * Math.min(1, l) * dt) / l;
-        [this.pos.x, this.pos.z] = mover(p.mapa, this.sabo?.t === 'mani' && this.sabo.hasta > Date.now() && p.vivo && p.papel !== 'gafe' ? conCorte(this.sol, MAPAS[p.mapa].cortes[this.sabo.k].slice(1), this.pos.x, this.pos.z) : this.sol, this.pos.x, this.pos.z, dx * v, dz * v);
-        this.pos.r = Math.atan2(dx, dz);
+    if (this.presentado === true && p.fase === 'calle' && ((this.m3.cine?.t ?? 9) > 4.3 || Date.now() > this.introHasta)) this.finIntro();
+    if (this.pos && p.fase === 'calle' && !hayMision() && this.presentado !== true) {
+      const u = this.mandos.rumbo();
+      if (u) {
+        const libre = this.sabo?.t === 'mani' && this.sabo.hasta > Date.now() && p.vivo && p.papel !== 'gafe' ? conCorte(this.sol, MAPAS[p.mapa].cortes[this.sabo.k].slice(1), this.pos.x, this.pos.z) : this.sol;
+        [this.pos.x, this.pos.z] = mover(p.mapa, libre, this.pos.x, this.pos.z, u.x * VELOCIDAD * dt, u.z * VELOCIDAD * dt);
+        this.pos.r = Math.atan2(u.x, u.z);
       }
     }
     const lista = [...this.mund.j];
@@ -406,7 +420,6 @@ export class PantallaGafe {
       const r = this.q('.g-reloj');
       if (r) r.textContent = `${Math.max(0, Math.ceil((this.hasta - ahora) / 1000))} s`;
     }
-    if (this.cartaHasta && ahora > this.cartaHasta) { this.cartaHasta = 0; this.pintarPanel(); }
     this.pintarSabotajes();
     this.dibujarMini();
   }
@@ -452,7 +465,7 @@ export class PantallaGafe {
 
   pintarPanel() {
     const p = this.v.partida;
-    if (this.raiz.firstElementChild.classList.contains('rodando')) { this.q('.g-panel').hidden = true; return; }
+    if (this.raiz.firstElementChild.classList.contains('rodando') || (p.fase === 'fin' && !this.finalListo)) { this.q('.g-panel').hidden = true; return; }
     const panel = this.q('.g-panel');
     const cara = (id) => `<i class="g-cara" style="--c:${this.color(id)}"></i>`;
     let html = '';
@@ -480,12 +493,6 @@ export class PantallaGafe {
         <p>${p.ganador === 'gafes' ? 'La mala suerte se queda en el barrio.' : p.progreso >= 1 ? 'Todas las misiones hechas.' : 'El barrio respira tranquilo.'}</p>
         <ul class="g-votos">${p.gafes.map((id) => `<li>${cara(id)}${esc(this.nombre(id))} <b>gafe</b></li>`).join('')}</ul>
         ${manda ? '<div class="fila"><button class="boton" data-g="sala">Volver a la sala</button><button class="boton oro" data-g="empezar">Otra partida</button></div>' : '<p>El anfitrión puede empezar otra partida.</p>'}`;
-    } else if (this.cartaHasta) {
-      clase = p.papel === 'gafe' ? 'carta-gafe' : 'carta-rol';
-      const otros = p.gafes.filter((i) => i !== this.v.yo).map((i) => esc(this.nombre(i)));
-      html = p.papel === 'gafe' ? `<h2>Eres el gafe</h2><p>Acércate a alguien que esté solo y gáfalo: se irá al suelo. Puedes moverte en metro y, con «Sabotear», abrir el mapa para montar una manifestación, una huelga, un apagón o una campaña electoral.${otros.length ? ` Tu cómplice es ${otros.join(' y ')}.` : ''}</p>`
-        : p.papel === 'vecino' ? `<h2>${p.oficio ? OFICIO[p.oficio][0] : 'Eres vecino'}</h2><p>${p.oficio ? OFICIO[p.oficio][1] : 'Sin oficio, pero con buen ojo.'} Haz tus misiones, marcadas en amarillo, y si ves a alguien en el suelo, da la voz.</p>`
-          : '<h2>Estás mirando</h2><p>Juegas en la próxima partida.</p>';
     }
     panel.className = `g-panel ${clase} ${p.fase}`;
     panel.hidden = !html;
@@ -499,13 +506,13 @@ export class PantallaGafe {
   cerrar() {
     cancelAnimationFrame(this.raf);
     clearInterval(this.latido);
-    removeEventListener('keydown', this.abajo);
-    removeEventListener('keyup', this.arriba);
-    removeEventListener('blur', this.suelta);
+    this.mandos.cerrar();
+    clearTimeout(this.relojFinal);
     removeEventListener('resize', this.alMedir);
     cerrarMision();
     clearTimeout(this.relojNota);
     this.relojesCine?.forEach(clearTimeout);
+    clearTimeout(this.finalEspera);
     this.m3?.cerrar();
     this.raiz.onclick = null;
   }

@@ -1,11 +1,13 @@
 // El barrio en 3D: maqueta realista, cámara inclinada y personajes cabezones.
 import * as T from '../vendor/three.min.js';
-import { MAPAS } from './mapas.js';
+import { LUGARES } from './mapas.js';
 import { OBJETOS, cartel, coche, edificio, plano } from './barrio.js';
 import { agua, ambiente, bola, caja, cono, copa, fundir, juntar, lienzo, malla, tubo } from './materia.js';
-import { muneco } from './muneco.js';
+import { ALTO, animar, muneco } from './muneco.js';
+import { Pulido } from './pulido.js';
+import { Vagon } from './vagon.js';
 import { aspectoAlAzar } from './personaje.js';
-import { Cine, DURA } from './cine.js';
+import { Cine, DURA, Final, Presentacion } from './cine.js';
 
 export { muneco, plano };
 
@@ -59,13 +61,13 @@ function espectro(m) {
 }
 
 export class Mundo3D {
-  constructor(donde, clave, aspecto, esBot) {
+  constructor(donde, clave, aspecto, esBot, destino) {
     Object.assign(this, { aspecto, esBot, clave });
     this.gente = new Map();
     this.cuerpos = new Map();
     this.marcas = new Map();
     this.reloj = 0;
-    const m = (this.m = MAPAS[clave]);
+    const m = (this.m = LUGARES[clave]);
     const r = (this.r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
     donde.append(r.domElement);
     r.toneMapping = T.ACESFilmicToneMapping;
@@ -86,8 +88,25 @@ export class Mundo3D {
     sol.shadow.normalBias = 0.04;
     r.shadowMap.enabled = true;
     r.shadowMap.type = T.PCFShadowMap;
+    // El acabado fino, solo con ratón y tarjeta que aguante; «vigilar» lo quita si va justo.
+    if (matchMedia('(pointer: fine)').matches) this.pulido = new Pulido(r);
     this.escena.add(sol, sol.target);
 
+    this.casas = [];
+    Object.assign(this, { palomas: [], coches: [], gotas: [], nubes: [], luces: [], patos: [] });
+    if (m.interior) {
+      this.vagon = new Vagon(m.interior, destino);
+      this.escena.add(this.vagon.grupo);
+      this.escena.background.set('#0d1016');
+      this.escena.fog = null;
+      sol.color.set('#fff3df');
+      sol.intensity = 2.4;
+      this.escena.environmentIntensity = 0.75;
+    } else this.montarBarrio(m, clave);
+    this.medir();
+  }
+
+  montarBarrio(m, clave) {
     const [x0, z0, x1, z1] = m.limites;
     const tx = new T.CanvasTexture(plano(clave, 32));
     tx.colorSpace = T.SRGBColorSpace;
@@ -133,7 +152,6 @@ export class Mundo3D {
       s.renderOrder = 2;
       this.escena.add(s);
     }
-    this.medir();
   }
 
   // Mar, orilla y arena hasta el horizonte; peces, delfines y gente en la playa.
@@ -208,7 +226,7 @@ export class Mundo3D {
     });
     // coches: [x o z fijo, sentido, eje]
     const [x0, z0, x1, z1] = m.limites;
-    const RUTAS = { sol: [], valencia: [[2.7, 1, 'z', z0, z1]], ministerios: [[8.6, 1, 'z', z0, z1], [13.2, -1, 'z', z0, z1]], atocha: [[3.2, 1, 'x', 9, x1]] }[this.clave];
+    const RUTAS = { sol: [], trescantos: [[5.1, 1, 'z', z0, z1], [7.2, -1, 'z', z0, z1]], valencia: [[2.7, 1, 'z', z0, z1]], ministerios: [[8.6, 1, 'z', z0, z1], [13.2, -1, 'z', z0, z1]], atocha: [[3.2, 1, 'x', 9, x1]] }[this.clave];
     this.coches = RUTAS.flatMap(([f, s, eje, a, b], r) => ['#d8344f', '#2f6fd6', '#f4f1ea', '#f0b429'].slice(0, eje === 'z' ? 4 : 2).map((c, k) => {
       const o = fundir(coche(c));
       o.rotation.y = eje === 'z' ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2;
@@ -228,9 +246,17 @@ export class Mundo3D {
       this.escena.add(n);
       return n;
     });
+    this.patos = m.objetos.filter(([t]) => t === 'patos').flatMap(([, x, z], c) => [0, 1, 2, 3].map((k) => {
+      const blanco = (k + c) % 3 === 0;
+      const cu = bola(0.2, blanco ? '#f6f4ee' : '#8a7460', 0, 0.12, 0);
+      cu.scale.set(0.8, 0.7, 1.35);
+      const p = fundir(juntar(cu, bola(0.11, blanco ? '#f6f4ee' : '#1f6b4a', 0, 0.36, 0.2), tubo(0.05, 0.08, 0.2, blanco ? '#f6f4ee' : '#1f6b4a', 0, 0.26, 0.16), caja(0.08, 0.03, 0.12, '#f0a030', 0, 0.34, 0.33), cono(0.08, 0.16, blanco ? '#e6e2d8' : '#6b5848', 0, 0.2, -0.27)));
+      this.escena.add(p);
+      return { p, x, z, f: k * 1.7 + c, rx: 5.2 - k * 0.8, rz: 2.7 - k * 0.45, v: (k % 2 ? -1 : 1) * (0.16 + k * 0.03) };
+    }));
     // guirnaldas de calle a calle
     this.luces = ['#ffd75a', '#ff6b7d', '#8fd8ff'].map((c) => new T.MeshBasicMaterial({ color: c }));
-    const TIRAS = { valencia: [[12.6, 17.2, -23], [12.6, 17.2, -15], [12.6, 17.2, -7], [12.6, 17.2, 9], [12.6, 17.2, 17]], sol: [[-14, -9, -13], [-14, -9, -25], [-1, 4, -13], [-1, 4, -20], [-1, 4, -27], [14, 19, -13], [14, 19, -22]], ministerios: [[-17, -13, -13]], atocha: [[-15, -10, -13], [-23, -18, 14], [-23, -18, 24]] }[this.clave];
+    const TIRAS = { trescantos: [[-25, -6, -12], [-18, -13, 9.5], [-18, -13, 12.5]], valencia: [[12.6, 17.2, -23], [12.6, 17.2, -15], [12.6, 17.2, -7], [12.6, 17.2, 9], [12.6, 17.2, 17]], sol: [[-14, -9, -13], [-14, -9, -25], [-1, 4, -13], [-1, 4, -20], [-1, 4, -27], [14, 19, -13], [14, 19, -22]], ministerios: [[-17, -13, -13]], atocha: [[-15, -10, -13], [-23, -18, 14], [-23, -18, 24]] }[this.clave];
     const g = new T.Group();
     for (const [a, b, z] of TIRAS) for (let k = 0; k <= 14; k++) {
       const u = k / 14;
@@ -242,6 +268,7 @@ export class Mundo3D {
   }
   animarVida(dt) {
     const t = this.reloj;
+    for (const d of this.patos) { const a = d.f + t * d.v; d.p.position.set(d.x + Math.cos(a) * d.rx, 0.2 + Math.sin(t * 2 + d.f) * 0.02, d.z + Math.sin(a) * d.rz); d.p.rotation.y = Math.atan2(-Math.sin(a) * d.rx * d.v, Math.cos(a) * d.rz * d.v); }
     if (this.mar) this.animarCosta(t);
     this.protesta?.children.forEach((g, k) => { g.position.y = Math.abs(Math.sin(t * 4.2 + k * 1.1)) * 0.16; });
     const gente = [...this.gente.values()].map((f) => f.m.position);
@@ -289,8 +316,9 @@ export class Mundo3D {
   vigilar(dt) {
     this.media = (this.media ?? 0.016) * 0.97 + dt * 0.03;
     this.conteo = (this.conteo ?? 0) + 1;
-    if (this.conteo < 150 || this.media < 0.036 || (this.calidad ?? 2) === 0) return;
+    if (this.conteo < 90 || this.media < 0.036 || ((this.calidad ?? 2) === 0 && !this.pulido)) return;
     this.conteo = 0;
+    if (this.pulido) { this.pulido.soltar(); this.pulido = null; return; }
     this.calidad = (this.calidad ?? 2) - 1;
     if (this.calidad === 1) { this.sol.castShadow = false; this.sol.intensity = 3; } else this.medir();
   }
@@ -302,7 +330,7 @@ export class Mundo3D {
     this.r.setPixelRatio(Math.min(devicePixelRatio, (this.calidad ?? 2) === 0 ? 0.85 : w * h > 900000 ? 1.25 : 1.75));
     this.r.setSize(w, h);
     this.camara.aspect = w / h;
-    this.lejos = w < h ? 31 : 26;
+    this.lejos = this.vagon ? (w < h ? 21 : 15.5) : w < h ? 31 : 26;
     this.camara.updateProjectionMatrix();
   }
 
@@ -315,6 +343,8 @@ export class Mundo3D {
     }
     return f;
   }
+  // Alguien ha cambiado de personaje.
+  rehacer(id) { const f = this.gente.get(id); if (f) { this.escena.remove(f.m); this.gente.delete(id); } }
   // lista: [id, x, z, giro, espectro]
   poner(lista, cuerpos) {
     const hay = new Set();
@@ -356,13 +386,14 @@ export class Mundo3D {
     const grupos = Array.from({ length: 5 }, () => new T.Group());
     const cuantos = 18;
     for (let k = 0; k < cuantos; k++) {
-      const p = muneco(aspectoAlAzar());
+      const p = muneco(aspectoAlAzar(), true);
       const u = ((k % 6) + 0.5) / 6 + (Math.floor(k / 6) % 2) * 0.05;
       const v = (Math.floor(k / 6) + 0.5) / 3;
       p.position.set(ancho ? x0 + u * (x1 - x0) : x0 + v * (x1 - x0), 0, ancho ? z0 + v * (z1 - z0) : z0 + u * (z1 - z0));
       p.rotation.y = (Math.random() - 0.5) * 0.7;
       const alza = p.userData.brazos;
       alza[k % 2].rotation.z = k % 2 ? 2.7 : -2.7;
+      p.userData.pestaneo.removeFromParent();
       grupos[k % 5].add(p);
       if (k % 2) continue;
       const lema = LEMAS[(k / 2) % LEMAS.length];
@@ -398,7 +429,8 @@ export class Mundo3D {
   cuadro(dt, foco, yo) {
     this.reloj += dt;
     if (this.cine) {
-      if (this.cine.cuadro(dt, this.r)) return;
+      if (this.cine.cuadro(dt, this.r, (e, c) => this.dibujar(e, c))) return;
+      this.cine.soltar();
       this.cine = null;
     }
     for (const [id, f] of this.gente) {
@@ -412,29 +444,27 @@ export class Mundo3D {
       g = Math.atan2(Math.sin(g), Math.cos(g));
       o.rotation.y += g * Math.min(1, dt * 13);
       const v = Math.hypot(o.position.x - ax, o.position.z - az) / Math.max(dt, 0.001);
-      const u = o.userData;
-      const anda = Math.min(1, v / 3);
-      u.anda = (u.anda ?? 0) + (anda - (u.anda ?? 0)) * Math.min(1, dt * 12);
-      u.paso += dt * 13;
-      const s = Math.sin(u.paso) * u.anda;
-      u.piernas[0].rotation.x = s * 0.9;
-      u.piernas[1].rotation.x = -s * 0.9;
-      u.brazos[0].rotation.x = -s * 0.8;
-      u.brazos[1].rotation.x = s * 0.8;
-      u.cuerpo.position.y = Math.abs(Math.cos(u.paso)) * 0.09 * u.anda + (u.espectro ? 0.35 + Math.sin(this.reloj * 2.4) * 0.1 : 0);
-      u.cab.rotation.z = s * 0.07 + Math.sin(this.reloj * 1.7 + u.paso * 0.01) * 0.03;
-      if (u.saludo > 0) {
-        u.saludo -= dt;
-        u.brazos[1].rotation.z = 2.5 + Math.sin(this.reloj * 15) * 0.35;
-        u.cuerpo.position.y += Math.abs(Math.sin(this.reloj * 9)) * 0.14;
-      } else u.brazos[1].rotation.z = 0.25;
+      animar(o, dt, this.reloj, Math.min(1, v / 3));
+      if (o.userData.espectro) o.userData.cuerpo.position.y += 0.35 + Math.sin(this.reloj * 2.4) * 0.1;
+      if (this.llega > 0 && this.llega < 0.6) o.userData.cuerpo.rotation.z += Math.sin(this.llega * 5.2) * 0.22;
     }
     for (const o of this.marcas.values()) { o.children[1].position.y = 2.7 + Math.sin(this.reloj * 4) * 0.18; o.children[1].rotation.y += dt * 2.5; }
     const q = 1 - Math.exp(-dt * 7);
     this.mira.x += (foco.x - this.mira.x) * q;
     this.mira.z += (foco.z - this.mira.z) * q;
-    this.camara.position.set(this.mira.x, this.lejos * 0.66, this.mira.z + this.lejos * 0.75);
-    this.camara.lookAt(this.mira.x, 0.6, this.mira.z - 1);
+    if (this.vagon) {
+      const [a, , b] = this.m.limites;
+      const medio = Math.min((b - a) / 2, Math.max(0, (b - a) / 2 + 1.2 - this.lejos * 0.3 * this.camara.aspect));
+      const x = Math.max(-medio, Math.min(medio, this.mira.x));
+      const zum = this.llega > 0 ? 1 - Math.min(1, this.llega / 4) * 0.18 : 1;
+      this.camara.position.set(x, this.lejos * 0.46 * zum, 0.6 + this.lejos * 0.88 * zum);
+      this.camara.lookAt(x, 1.15, -0.6);
+      if (this.llega !== undefined) this.llega += dt;
+      this.vagon.animar(dt, this.reloj, this.llega);
+    } else {
+      this.camara.position.set(this.mira.x, this.lejos * 0.66, this.mira.z + this.lejos * 0.75);
+      this.camara.lookAt(this.mira.x, 0.6, this.mira.z - 1);
+    }
     // Los edificios que taparían al jugador se agachan.
     for (const c of this.casas) {
       const [x0, z0, x1, , alto, , tipo] = c.e;
@@ -443,15 +473,19 @@ export class Mundo3D {
       c.k += ((tapa ? Math.min(1, 0.9 / alto) : 1) - c.k) * Math.min(1, dt * 8);
       c.g.scale.y = c.k;
     }
-    this.sol.position.set(this.mira.x - 13, 24, this.mira.z + 9);
+    this.sol.position.set(this.mira.x - (this.vagon ? 4 : 13), 24, this.mira.z + 9);
     this.sol.target.position.set(this.mira.x, 0, this.mira.z - 3);
     this.animarVida(dt);
     this.vigilar(dt);
-    this.r.render(this.escena, this.camara);
+    this.dibujar(this.escena, this.camara);
   }
 
+  dibujar(escena, camara) { if (this.pulido) this.pulido.render(escena, camara); else { this.r.setRenderTarget(null); this.r.render(escena, camara); } }
+  // El tren frena, entra en la estación y abre las puertas.
+  llegar() { this.llega = 0.001; }
+
   // Punto de la pantalla (en píxeles) sobre la cabeza de alguien.
-  enPantalla(id, alto = 2.15) {
+  enPantalla(id, alto = ALTO + 0.22) {
     const f = this.gente.get(id);
     if (!f) return null;
     const v = new T.Vector3(f.m.position.x, alto, f.m.position.z).project(this.camara);
@@ -462,7 +496,15 @@ export class Mundo3D {
   // La víctima ve cómo ha sido. El atacante va encapuchado: el secreto sigue a salvo.
   rodar(arma, id) { this.cine = new Cine(arma, this.aspecto(id), this.escena.environment); return DURA; }
 
+  // Antes de empezar: aquí estáis todos, y esto es lo que eres.
+  presentar(gente, yo, gafe) { this.cine = new Presentacion(gente.map((id) => ({ yo: id === yo, aspecto: this.aspecto(id) })), gafe, this.escena.environment); }
+  // Y al acabar, la escena de quien ha ganado. Se queda en marcha detrás del resultado.
+  terminar(ganan, gente) { this.cine?.soltar(); this.cine = new Final(ganan, gente.map((g) => ({ ...g, aspecto: this.aspecto(g.id) })), this.escena.environment); }
+  cortar() { this.cine?.soltar(); this.cine = null; }
+
   cerrar() {
+    this.cine?.soltar();
+    this.pulido?.soltar();
     this.escena.traverse((o) => { o.geometry?.dispose?.(); });
     this.r.dispose();
     this.r.forceContextLoss();
@@ -481,7 +523,7 @@ export class Escaparate {
     this.escena.environmentIntensity = 0.7;
     this.camara = new T.PerspectiveCamera(28, 1, 0.5, 20);
     this.camara.position.set(0, 1.7, 5.1);
-    this.camara.lookAt(0, 0.95, 0);
+    this.camara.lookAt(0, 1.05, 0);
     const sol = new T.DirectionalLight('#ffe9c0', 2.4);
     sol.position.set(-3, 5, 4);
     this.escena.add(new T.HemisphereLight('#fff8ea', '#9a86a0', 1.3), sol, tubo(0.95, 1.05, 0.16, '#c2912f', 0, -0.09, 0), tubo(0.85, 0.85, 0.03, '#0b4f3a', 0, 0.005, 0));
@@ -503,11 +545,7 @@ export class Escaparate {
       const h = donde.clientHeight;
       if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(2, devicePixelRatio)); this.r.setSize(w, h); this.camara.aspect = w / h; this.camara.position.z = 5.1 / Math.min(1, (w / h) * 1.15); this.camara.updateProjectionMatrix(); }
       this.m.rotation.y = this.giro;
-      const u = this.m.userData;
-      u.cuerpo.position.y = Math.abs(Math.sin(this.reloj * 2.2)) * 0.05;
-      u.cab.rotation.z = Math.sin(this.reloj * 1.5) * 0.05;
-      u.saludo = Math.max(0, u.saludo - dt);
-      u.brazos[1].rotation.z = u.saludo ? 2.5 + Math.sin(this.reloj * 14) * 0.35 : 0.25;
+      animar(this.m, dt, this.reloj, 0);
       this.r.render(this.escena, this.camara);
     };
     this.raf = requestAnimationFrame(cuadro);

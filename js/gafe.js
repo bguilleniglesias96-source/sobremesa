@@ -23,12 +23,14 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const red = (n) => Math.round(n * 100) / 100;
 
 export class Partida {
-  constructor({ mapa, jugadores, porCabeza = 5, ahora = Date.now(), azar = Math.random }) {
+  constructor({ mapa, jugadores, porCabeza = 5, ahora = Date.now(), azar = Math.random, intro = 0 }) {
     const m = MAPAS[mapa];
+    const puesta = ahora;
+    ahora += intro; // las esperas cuentan desde que se baja del tren
     Object.assign(this, {
-      tipo: 'gafe', mapa, azar, orden: jugadores.map((j) => j.id), j: {}, cuerpos: [], fase: 'calle', hasta: 0,
-      votos: {}, votoBot: {}, motivo: null, resultado: null, ganador: null, sabidos: [], sabo: null, saboListo: ahora + SABO_ESPERA * 0.5, antes: ahora, empezo: ahora,
-      rejilla: new Rejilla(mapa), solidos: solidos(mapa), m,
+      tipo: 'gafe', mapa, azar, orden: jugadores.map((j) => j.id), j: {}, cuerpos: [], fase: intro ? 'intro' : 'calle', hasta: intro ? ahora : 0,
+      votos: {}, votoBot: {}, motivo: null, resultado: null, ganador: null, sabidos: [], sabo: null, saboListo: ahora + SABO_ESPERA * 0.5, antes: puesta, empezo: ahora,
+      intro, rejilla: new Rejilla(mapa), solidos: solidos(mapa), m,
     });
     const barajar = (l) => l.map((v) => [azar(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
     const gafes = new Set(barajar(this.orden).slice(0, this.orden.length >= 8 ? 2 : 1));
@@ -244,6 +246,7 @@ export class Partida {
       this.comprobar();
       return true;
     }
+    if (this.fase === 'intro' && ahora >= this.hasta) { this.fase = 'calle'; this.hasta = 0; return true; }
     if (this.fase !== 'calle') return false;
     let cambio = false;
     for (const j of this.lista()) {
@@ -330,7 +333,7 @@ export class Partida {
   // Quién oye a quién: en la calle, los que están cerca. Los que ya no juegan solo se oyen entre ellos.
   oyen(id) {
     const j = this.j[id];
-    if (this.fase === 'fin') return null;
+    if (this.fase === 'fin' || this.fase === 'intro') return null;
     const mira = (o) => !this.j[o] || !this.j[o].vivo;
     if (!j || !j.vivo) return (o) => mira(o);
     if (this.fase !== 'calle') return null;
@@ -341,7 +344,7 @@ export class Partida {
     const j = this.j[id];
     const fin = this.fase === 'fin';
     return {
-      tipo: 'gafe', mapa: this.mapa, orden: this.orden, fase: this.fase, motivo: this.motivo, ganador: this.ganador,
+      tipo: 'gafe', recien: this.intro > 0 && this.fase !== 'fin' && ahora < this.empezo + 9000 && !this.sabidos.length, cuantosGafes: this.lista().filter((o) => o.gafe).length, mapa: this.mapa, orden: this.orden, fase: this.fase, motivo: this.motivo, ganador: this.ganador,
       quedan: this.hasta ? Math.max(0, this.hasta - ahora) : 0,
       papel: j ? (j.gafe ? 'gafe' : 'vecino') : null,
       gafes: fin || j?.gafe ? this.lista().filter((o) => o.gafe).map((o) => o.id) : [],

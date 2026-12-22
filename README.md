@@ -18,11 +18,12 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 ## Juegos
 
 - **La Última** (2 a 8): quédate sin cartas antes que nadie y di «¡Uno!» cuando te quede una.
-- **El Gafe** (4 a 10): un barrio de Madrid o la playa de Valencia en 3D, diez misiones por mapa y alguien que trae mala suerte.
+- **El Gafe** (4 a 10): un barrio de Madrid, Tres Cantos o la playa de Valencia en 3D, diez misiones por mapa y alguien que trae mala suerte.
 
 ## Reglas de El Gafe
 
-- El anfitrión elige barrio (Sol, Nuevos Ministerios, Atocha o Valencia) y cuántas misiones hace cada persona.
+- Se espera dentro del metro, el Cercanías o el autobús que lleva al barrio. Cuando el anfitrión pulsa **¡Bajamos!**, el tren llega, se presenta a todos y cada uno ve qué le ha tocado ser.
+- El anfitrión elige barrio (Sol, Nuevos Ministerios, Atocha, Valencia o Tres Cantos) y cuántas misiones hace cada persona.
 - Los **vecinos** hacen misiones. Ganan si las acaban todas o si descubren a los gafes.
 - El **gafe** (dos a partir de 8 jugadores) tumba a quien pilla solo, puede moverse en metro y sabotear desde su mapa: manifestación que corta una calle, huelga general, apagón o campaña electoral. Gana cuando quedan tantos gafes como vecinos.
 - Quien encuentra a alguien en el suelo da la voz, se habla y se vota. Cada persona puede convocar además una reunión desde el punto de salida.
@@ -48,11 +49,14 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/red.js` | Conexión entre jugadores (WebRTC con PeerJS) |
 | `js/bots.js` | Lista de nombres de los bots |
 | `js/gafe.js` | Reglas y bots de El Gafe |
-| `js/mapas.js` | Los cuatro mapas: edificios, calles y misiones |
+| `js/mapas.js` | Los cinco mapas y los vehículos: edificios, calles y misiones |
 | `js/misiones.js` | Minijuegos de las misiones |
 | `js/gafe3d.js`, `js/gafeui.js` | Mundo en 3D y pantalla de El Gafe |
 | `js/barrio.js`, `js/muneco.js`, `js/materia.js` | Edificios y objetos, personajes, materiales y luz |
-| `js/cine.js` | Escenas cortas que ve quien cae |
+| `js/cine.js` | Escenas: cómo cae cada uno, presentación y finales |
+| `js/espera.js`, `js/esperaui.js`, `js/vagon.js` | Sala de espera en el vehículo |
+| `js/mandos.js` | Palanca táctil y teclado |
+| `js/pulido.js` | Sombra de contacto y brillo, solo en ordenadores |
 | `js/personaje.js`, `js/editor.js` | Aspecto de los personajes y su editor |
 | `js/frases.js` | Frases reales de los bots |
 | `js/app.js` | Portada, salas y mesa |

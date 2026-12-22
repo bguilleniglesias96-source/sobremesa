@@ -80,6 +80,9 @@ export const EFECTOS = {
     for (let i = 0; i < 22; i++) ficha(c, s, t + 0.7 + i * azar(0.07, 0.1), 0.06);
   },
   fin(c, s, t) { [72, 69, 65].forEach((m, i) => nota(c, s, t + i * 0.17, { f: hz(m), vol: 0.2, dura: 0.6 })); },
+  frenazo(c, s, t) { nota(c, s, t, { f: 620, hasta: 90, tipo: 'sawtooth', vol: 0.05, ataque: 0.2, dura: 1.5 }); soplo(c, s, t, { f: 420, q: 0.5, vol: 0.5, ataque: 0.3, dura: 1.4 }); soplo(c, s, t + 1.55, { f: 3200, q: 0.5, vol: 0.3, dura: 0.5 }); },
+  puertas(c, s, t) { [76, 72, 76].forEach((m, i) => nota(c, s, t + i * 0.13, { f: hz(m), tipo: 'triangle', vol: 0.2, dura: 0.16 })); soplo(c, s, t + 0.4, { f: 1400, q: 0.5, vol: 0.4, ataque: 0.05, dura: 0.4 }); },
+  telon(c, s, t) { soplo(c, s, t, { f: 900, q: 0.4, vol: 0.3, ataque: 0.5, dura: 0.5 }); [48, 55, 60, 64, 67].forEach((m, i) => nota(c, s, t + 0.75 + i * 0.03, { f: hz(m), tipo: 'triangle', vol: 0.16, ataque: 0.02, dura: 1.9 })); },
   pitos(c, s, t) { for (let i = 0; i < 9; i++) nota(c, s, t + i * 0.16 + azar(0, 0.05), { f: azar(1900, 2500), tipo: 'square', vol: 0.05, ataque: 0.01, dura: 0.1 }); for (let i = 0; i < 6; i++) soplo(c, s, t + i * 0.27, { f: 300, q: 1.5, vol: 0.5, dura: 0.12 }); },
   susto(c, s, t) { [48, 51, 54, 57].forEach((m, i) => nota(c, s, t + i * 0.3, { f: hz(m), tipo: 'sawtooth', vol: 0.09, ataque: 0.03, dura: 0.28 })); },
   silbido(c, s, t) { nota(c, s, t + 0.75, { f: 2100, hasta: 500, vol: 0.2, ataque: 0.05, dura: 0.75 }); [48, 51].forEach((m, i) => nota(c, s, t + i * 0.3, { f: hz(m), tipo: 'sawtooth', vol: 0.09, ataque: 0.03, dura: 0.28 })); },
