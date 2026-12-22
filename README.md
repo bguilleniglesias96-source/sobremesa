@@ -70,3 +70,18 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 Pruebas: `npm test` (Node 20 o posterior).
 
 Usa [PeerJS](https://peerjs.com) y [Three.js](https://threejs.org) (licencia MIT) y las tipografías [Gabarito](https://github.com/naipefoundry/gabarito) y Limelight (licencia OFL). Proyecto de aficionados, sin relación con ninguna marca de juegos ni con los comercios que aparecen. Los bots llevan nombres de políticos y presentadores en tono de humor; sus frases son citas publicadas en prensa y no expresan nada más que eso.
+
+## Huevón
+
+Aventura en `huevon.html`: 121 huevones de cinco tipos, 31 zonas entre ciudades y autovías, ocho gimnasios y la Moncloa. La partida se guarda en el navegador. Para jugar con amigos: menú → Jugar con amigos.
+
+| Archivo | Qué hace |
+|---|---|
+| `js/huevon/datos.js` | Tipos, ataques, especies, objetos y niveles |
+| `js/huevon/combate.js` | Las cuentas del combate, la captura y la experiencia |
+| `js/huevon/mundo.js` | Ciudades, rutas, líderes y gente |
+| `js/huevon/bicho.js`, `monumentos.js`, `escena.js` | Todo lo que se ve en 3D |
+| `js/huevon/juego.js` | Historia, menús, cinemáticas y combates en pantalla |
+| `js/huevon/red.js` | Conexión entre amigos |
+
+Los presidentes solo dicen frases suyas recogidas en prensa o en el Diario de Sesiones; el resto son gestos.

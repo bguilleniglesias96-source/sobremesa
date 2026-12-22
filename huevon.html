@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Huevón: aventura por España</title>
+<meta name="description" content="Captura huevones a cajazos, recorre España por autovía y gana las medallas de los gimnasios. Solo o con amigos.">
+<meta name="theme-color" content="#1d2230">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='17' rx='11' ry='14' fill='%23f4cf5a'/%3E%3Ccircle cx='12' cy='15' r='2.4' fill='%23222'/%3E%3Ccircle cx='20' cy='15' r='2.4' fill='%23222'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/huevon.css">
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/huevon/juego.js"></script>
+</head>
+<body>
+<main id="lienzo"></main>
+<div id="toque"></div>
+<div id="palanca"><i></i></div>
+<section id="hud" hidden>
+  <div id="lugar"></div>
+  <div id="pie"></div>
+  <button id="bM" aria-label="Menú">☰</button>
+  <button id="bR" aria-label="Correr">🏃</button>
+  <button id="bA" aria-label="Acción">A</button>
+</section>
+<section id="combate" hidden>
+  <div id="m1" class="marca"></div>
+  <div id="m0" class="marca"></div>
+  <div id="abajo"><p id="registro" aria-live="polite"></p><div id="acciones"></div></div>
+</section>
+<div id="charla" aria-live="polite"></div>
+<div id="cine" hidden></div>
+<div id="splash" hidden></div>
+<div id="dialogo" hidden aria-live="polite"></div>
+<div id="ventana" hidden></div>
+<div id="titulo" hidden></div>
+<div id="negro"></div>
+<div id="toast" role="status"></div>
+<noscript>Para jugar necesitas activar JavaScript.</noscript>
+</body>
+</html>

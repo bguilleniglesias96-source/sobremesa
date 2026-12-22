@@ -189,6 +189,10 @@ const bolero = { a: cifras('Am Dm E7 Am FM7 Dm7 E7 Am'), m: leer('e5:1.5 d5:.5 c
 const fiesta = { a: cifras('Bb Eb F7 Bb Gm Eb F7 Bb'), m: leer('f5:.5 f5:.5 bb5:1 a5:.5 bb5:.5 d6:1 | c6:1 bb5:.5 g5:.5 eb5:2 | f5:.5 g5:.5 a5:.5 bb5:.5 c6:1 a5:1 | bb5:1.5 f5:.5 d5:2 | g5:1 bb5:.5 a5:.5 g5:1 d5:1 | eb5:.5 g5:.5 bb5:1 c6:1 bb5:1 | a5:.5 bb5:.5 c6:.5 d6:.5 c6:1 a5:1 | bb5:2 -:2') };
 const funesto = { a: cifras('Dm Gm A7 Dm Bb Gm A7 Dm'), m: leer('a4:.5 d5:.5 f5:1.5 e5:.5 d5:1 | bb4:.5 d5:.5 g5:2 f5:1 | e5:.75 f5:.25 e5:1 c#5:1 a4:1 | d5:3 -:1 | f5:.5 d5:.5 bb5:1.5 a5:.5 g5:1 | g5:.5 f5:.5 d5:1 bb4:2 | c#5:1 e5:1 g5:1 bb5:1 | a5:1 f5:1 d5:2') };
 
+const camino = { a: cifras('C G Am F C G F C'), m: leer('g4:.5 c5:.5 e5:1 d5:.5 c5:.5 e5:1 | d5:1.5 b4:.5 g4:2 | a4:.5 c5:.5 e5:1 a5:1 g5:1 | f5:.5 e5:.5 d5:1 c5:2 | e5:1 g5:1 c6:1 g5:1 | b5:.5 a5:.5 g5:1 d5:2 | f5:.5 a5:.5 g5:.5 f5:.5 e5:1 d5:1 | c5:3 -:1') };
+const pelea = { a: cifras('Am Am F G Am C Dm E7'), m: leer('a4:.5 c5:.5 e5:1 d5:.5 c5:.5 d5:1 | e5:.5 a5:.5 g5:.5 e5:.5 a5:2 | f5:.5 a5:.5 c6:1 a5:.5 f5:.5 c5:1 | d5:.5 g5:.5 b5:1 a5:.5 g5:.5 d5:1 | c5:.5 e5:.5 a5:1 e5:.5 c5:.5 a4:1 | g5:1 e5:.5 g5:.5 c6:2 | f5:.5 e5:.5 d5:.5 f5:.5 a5:1 f5:1 | e5:.5 g#5:.5 b5:1 g#5:1 e5:1') };
+const duelo = { a: cifras('Dm Dm C Bb Dm Gm A7 A7'), m: leer('d5:1.5 e5:.5 f5:.5 e5:.5 d5:1 | a5:1.5 g5:.5 f5:1 a5:1 | g5:.5 f5:.5 e5:1 c5:1 e5:1 | d5:.5 f5:.5 bb5:2 a5:1 | f5:.5 a5:.5 d6:1 c6:.5 a5:.5 f5:1 | bb5:.5 a5:.5 g5:1 d5:1 g5:1 | a5:.5 bb5:.5 a5:.5 g5:.5 e5:1 c#5:1 | e5:1 g5:1 a5:2') };
+
 export const PIEZAS = {
   jazz: { nivel: 1.4, compas: COMPAS, toca: tocarCompas },
   // Sol: chotis de organillo
@@ -296,6 +300,35 @@ export const PIEZAS = {
     if (n % 4 === 3) [0, 1, 2, 3].forEach((k) => piano(c, s, en(2 + k / 2), [57, 56, 55, 54][k], 0.1, 0.4));
     caja(c, s, en(3.5), 0.03);
   }),
+  // Huevón: de camino, con guitarra y flauta
+  ruta: pieza(124, 4, ({ c, s, n, p, en }) => {
+    const { bajo, quinta, notas } = camino.a[n % 8], parte = Math.floor(n / 8) % 3;
+    [bajo, quinta, bajo, quinta].forEach((m, k) => cuerda(c, s, en(k), m, 0.24, 0.35, 0.7));
+    for (const x of [0.5, 1.5, 2.5, 3, 3.5]) notas.forEach((m, k) => cuerda(c, s, en(x) + k * 0.009, m, 0.075, 0.55, 0.4));
+    for (let k = 0; k < 8; k++) plato(c, s, en(k / 2), k % 2 ? 0.02 : 0.01, 0.04);
+    for (const x of [1, 3]) caja(c, s, en(x), 0.045);
+    if (parte) for (const [x, m, d] of camino.m[n % 8]) { if (parte === 1) flauta(c, s, en(x), m, d * p * 0.92, 0.1); else { organillo(c, s, en(x), m, 0.09); cuerda(c, s, en(x), m - 12, 0.16, 0.5, 0.6); } }
+  }),
+  // Huevón: combate
+  batalla: pieza(164, 4, ({ c, s, n, p, en }) => {
+    const { bajo, notas } = pelea.a[n % 8], parte = Math.floor(n / 8) % 3;
+    for (let k = 0; k < 8; k++) largo(c, s, en(k / 2, 0), bajo + (k % 4 === 3 ? 12 : 0), p * 0.34, { vol: 0.12, tipos: ['sawtooth', 'square'], corte: 620, ataque: 0.006, suelta: 0.03 });
+    for (const x of [0, 1.5, 2]) bombo(c, s, en(x, 0), 0.42);
+    for (const x of [1, 3]) caja(c, s, en(x, 0), 0.12);
+    for (let k = 0; k < 8; k++) plato(c, s, en(k / 2, 0), 0.028, 0.04);
+    for (let k = 0; k < 16; k++) if ((k * 3 + n) % 5 < 3) nota(c, s, en(k / 4, 0), { f: hz(notas[k % notas.length] + 12), tipo: 'triangle', vol: 0.03, dura: 0.09 });
+    for (const [x, m, d] of pelea.m[n % 8]) metal(c, s, en(x), parte === 1 ? m - 12 : m, d * p, parte === 2 ? 0.055 : 0.045);
+  }, 0.8),
+  // Huevón: líder de gimnasio, a paso de clarines
+  lider: pieza(148, 4, ({ c, s, n, p, en }) => {
+    const { bajo, quinta, notas } = duelo.a[n % 8];
+    for (let k = 0; k < 8; k++) largo(c, s, en(k / 2, 0), k % 2 ? quinta : bajo, p * 0.36, { vol: 0.13, tipos: ['sawtooth', 'square'], corte: 560, ataque: 0.006, suelta: 0.03 });
+    for (const x of [0, 0.75, 1.5, 2.5]) bombo(c, s, en(x, 0), 0.42);
+    for (const x of [1, 3, 3.5]) caja(c, s, en(x, 0), 0.12);
+    for (const x of [0, 1.5, 3]) notas.forEach((m) => metal(c, s, en(x), m, p * 0.45, 0.022));
+    for (const x of [0.5, 0.75, 1.5, 2.5, 2.75, 3.5]) madera(c, s, en(x), 1700, 0.05);
+    for (const [x, m, d] of duelo.m[n % 8]) { metal(c, s, en(x), m, d * p, 0.05); if (n % 16 > 7) cuerda(c, s, en(x), m + 12, 0.1, 0.6, 0.5); }
+  }, 0.8),
 };
 // Qué suena en cada sitio. Donde hay varias, se van turnando.
-export const LISTAS = { menu: ['espera', 'jazz'], cartas: ['jazz', 'bolero', 'espera'], vagon: ['espera'], sol: ['sol'], ministerios: ['ministerios'], atocha: ['atocha'], valencia: ['valencia'], trescantos: ['trescantos'], intro: ['intro'], votar: ['votar'], apagon: ['apagon'], gana: ['gana'], pierde: ['pierde'] };
+export const LISTAS = { menu: ['espera', 'jazz'], cartas: ['jazz', 'bolero', 'espera'], vagon: ['espera'], sol: ['sol'], ministerios: ['ministerios'], atocha: ['atocha'], valencia: ['valencia'], trescantos: ['trescantos'], intro: ['intro'], votar: ['votar'], apagon: ['apagon'], gana: ['gana'], pierde: ['pierde'], ruta: ['ruta'], batalla: ['batalla'], lider: ['lider'] };

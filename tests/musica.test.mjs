@@ -5,7 +5,7 @@ import { LISTAS, PIEZAS } from '../js/musica.js';
 import { MAPAS } from '../js/mapas.js';
 
 test('cada barrio y cada momento tienen música', () => {
-  for (const m of [...Object.keys(MAPAS), 'menu', 'cartas', 'vagon', 'intro', 'votar', 'apagon', 'gana', 'pierde']) {
+  for (const m of [...Object.keys(MAPAS), 'menu', 'cartas', 'vagon', 'intro', 'votar', 'apagon', 'gana', 'pierde', 'ruta', 'batalla', 'lider']) {
     assert.ok(LISTAS[m]?.length, m);
     for (const p of LISTAS[m]) assert.ok(PIEZAS[p].compas > 0 && PIEZAS[p].nivel > 0, p);
   }
