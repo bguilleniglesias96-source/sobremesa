@@ -84,7 +84,7 @@ function pantallaAlta() {
 
 const FICHAS = [
   { id: 'ultima', lema: 'Quédate sin cartas antes que nadie. Y di «¡Uno!» cuando te quede una.', alt: 'Mesa de terciopelo verde con cartas de joyas' },
-  { id: 'gafe', lema: 'Haced misiones por Sol, Atocha o Nuevos Ministerios. Uno de vosotros trae mala suerte.', alt: 'Personajes en 3D paseando por la Puerta del Sol' },
+  { id: 'gafe', lema: 'Haced misiones por Sol, Atocha, Nuevos Ministerios o la playa de Valencia. Uno de vosotros trae mala suerte.', alt: 'Personajes en 3D paseando por la Puerta del Sol' },
 ];
 function pantallaMenu() {
   app.innerHTML = `<main class="portada">
