@@ -80,3 +80,4 @@ svg line { stroke: #c8402f; stroke-width: .8; } svg line.no { stroke-dasharray: 
 svg path.mar { fill: none; stroke: #2f6fb8; stroke-width: .6; stroke-dasharray: 1.6 1.2; }
 .cura { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; background: #dff1f4e8; } .cura img { width: 130px; animation: bote .5s infinite alternate; }
 #cine .cura + p { z-index: 1; color: #123; bottom: 22vh; font-weight: 700; }
+body:has(#cine:not([hidden])) #hud, body:has(#splash:not([hidden])) #hud { visibility: hidden; }

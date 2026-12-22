@@ -102,6 +102,7 @@ function cielo(clave) {
   return cielos.get(clave);
 }
 const base0 = (z) => ({ a: '#a8a25c', c: '#6f665e', v: '#5a4a40' }[z.t[1][1]] ?? cesped(z));
+const BASE_SECA = ['a', 'c', 'v', '~'];
 const protos = new Map();
 const lerp = (a, b, k) => a + (b - a) * k;
 export const GIRO = { S: 0, N: Math.PI, E: Math.PI / 2, O: -Math.PI / 2 };
@@ -117,14 +118,14 @@ export class Escena {
     this.env = ambiente(r);
     this.camara = new T.PerspectiveCamera(36, 1, 0.3, 230);
     if (matchMedia('(pointer: fine)').matches) this.pulido = new Pulido(r);
-    this.calidad = 2; this.media = 0.016; this.n = 0; this.t = 0; this.anims = new Set(); this.otros = new Map(); this.mira = new T.Vector3();
+    this.movil = matchMedia('(pointer: coarse)').matches; this.calidad = 2; this.media = 0.016; this.n = 0; this.t = 0; this.anims = new Set(); this.otros = new Map(); this.mira = new T.Vector3();
     this.modo = 'mundo';
     addEventListener('resize', () => this.medir());
     this.medir();
   }
   medir() {
     const w = this.dom.clientWidth || innerWidth, h = this.dom.clientHeight || innerHeight;
-    this.r.setPixelRatio(Math.min(devicePixelRatio, this.calidad === 0 ? 0.8 : w * h > 900000 ? 1.25 : 1.6));
+    this.r.setPixelRatio(Math.min(devicePixelRatio, this.calidad === 0 ? 0.8 : this.movil ? 1.35 : w * h > 900000 ? 1.25 : 1.6));
     this.r.setSize(w, h); this.camara.aspect = w / h; this.alto = w < h; this.off = -1; this.camara.clearViewOffset();
     this.camara.fov = this.alto ? 56 : 44; this.camara.updateProjectionMatrix();
   }
@@ -134,7 +135,7 @@ export class Escena {
     const H = LUZ[clave], sol = new T.DirectionalLight(H.sol, H.q);
     esc.background = new T.Color(H.cielo); esc.environment = this.env; esc.environmentIntensity = H.env;
     esc.add(new T.HemisphereLight(...H.hemi), sol, sol.target);
-    sol.castShadow = this.calidad > 0; sol.shadow.mapSize.set(2048, 2048); sol.shadow.normalBias = 0.05; sol.shadow.bias = -0.0004;
+    sol.castShadow = this.calidad > 0; sol.shadow.mapSize.set(...(this.movil ? [1024, 1024] : [2048, 2048])); sol.shadow.normalBias = 0.05; sol.shadow.bias = -0.0004;
     Object.assign(sol.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 70 });
     esc.userData = { sol, H }; encender(H.luces);
     return sol;
@@ -178,7 +179,7 @@ export class Escena {
     if (z.tipo !== 'sala' && !z.oscuro) { const az = semilla(`f${z.id}`), tp = z.objs.find((o) => ['arbol', 'pino', 'olivo', 'penasco', 'palmera'].includes(o.tipo))?.tipo ?? 'arbol', lej = []; for (let k = 0; k < 150; k++) { const l = Math.floor(az() * 4), u = az(), v = 1.5 + az() * 13, x = l < 2 ? u * z.w : l === 2 ? -v : z.w + v, y = l < 2 ? (l ? -v : z.h + v) : u * z.h; if (!this.estado.zonaEn(off.x + x, off.y + y) && !(z.def.mar && (z.def.mar === 'E' ? x > z.w : z.def.mar === 'S' ? y > z.h : y < 0)) && z.bio !== 'mar') lej.push({ tipo: tp, x, y, lejos: true }); } const k = `${tp}0`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(...lej); }
     const TAL = { arbol: 1.02, pino: 0.95, cipres: 0.92, olivo: 1, palmera: 0.95, naranjo: 1, farola: 1.05, banco: 0.85, penasco: 1.05, maceta: 0.95 };
     for (const [k, l] of grupos) { const tipo = k.slice(0, -1), n = Number(k.at(-1)), id = `${tipo}${n}`; if (!protos.has(id)) protos.set(id, fundir((MONUMENTOS[tipo] ?? MONUMENTOS.arbol)(n * 3 + 1), true)); repetir(protos.get(id), l, (o) => { const v = ((Math.floor(o.x) * 31 + Math.floor(o.y) * 17) % 10) / 10, fijo = ['farola', 'banco', 'valla', 'columna', 'metro', 'muro', 'sombrilla'].includes(tipo); q.position.set(o.x * S + (fijo ? 0 : (v - 0.5) * 0.4), o.lejos ? -0.5 : 0, o.y * S + (fijo ? 0 : (0.5 - v) * 0.3)); q.rotation.y = fijo ? (tipo === 'muro' && (o.x <= 1 || o.x >= z.w - 2) ? Math.PI / 2 : 0) : v * 6.3; q.scale.setScalar((TAL[tipo] ?? 1) * (fijo ? 1 : (o.lejos ? 1.1 : 0.88) + Math.abs(v) * 0.35)); }); if (!await respira()) return ok(); }
-    const alta = []; for (let y = 0; y < z.h; y++) for (let x = 0; x < z.w; x++) if (z.t[y][x] === ',' && !z.sol[y][x]) alta.push([x, y], [x + 0.37, y + 0.31]);
+    const alta = []; for (let y = 0; y < z.h; y++) for (let x = 0; x < z.w; x++) if (z.t[y][x] === ',' && !z.sol[y][x]) { alta.push([x, y]); if (!this.movil) alta.push([x + 0.37, y + 0.31]); }
     if (alta.length) { const i = new T.InstancedMesh(MATA, briznas, alta.length), c0 = new T.Color(base0(z)), c = new T.Color(); alta.forEach(([x, y], k) => { const v = ((x * 13 + y * 29) % 10) / 10; q.position.set(x * S, 0, y * S); q.rotation.y = v * 6.3; q.scale.set(1, 0.82 + v * 0.45, 1); q.updateMatrix(); i.setMatrixAt(k, q.matrix); i.setColorAt(k, c.copy(c0).multiplyScalar(1.05 + v * 0.5)); }); i.receiveShadow = true; i.userData.fijo = true; i.computeBoundingSphere(); g.add(i); }
     // edificios
     for (const [k, c] of z.casas.entries()) {
@@ -197,7 +198,7 @@ export class Escena {
     if (z.tipo === 'ciudad' && !z.def.pueblo) { let n = 0; for (let k = 0; k < 90 && n < 16; k++) { const l = k % 4, u = ((k * 37) % 100) / 100, v = 5 + (k % 3) * 5, x = l < 2 ? u * z.w : l === 2 ? -v - 4 : z.w + v - 1, y = l < 2 ? (l ? -v - 3 : z.h + v) : u * z.h; if ([[0, 0], [6, 0], [0, 5], [6, 5]].some(([i, j]) => this.estado.zonaEn(off.x + x + i, off.y + y + j)) || (z.def.mar && (z.def.mar === 'E' ? x > z.w - 8 : z.def.mar === 'S' ? y > z.h - 9 : y < 0)) || Z.casas.some((c) => c.lejos && Math.abs(c.x0 - x) < 7 && Math.abs(c.y0 - y) < 6)) continue; n++; const b = bloquePisos({ w: 6, h: 5, alto: 9 + (k % 3) * 3, col: tono(z.def.casas[1], 0.95), tip: z.def.casas[0] === 'museo' ? '' : z.def.casas[0] }, k, true); b.position.set((x + 2.5) * S, -0.5, (y + 2) * S); g.add(b); Z.casas.push({ x0: x, x1: x + 6, y0: y, y1: y + 5, alto: 9, lejos: true }); if (!await respira()) return ok(); } }
     if (z.tipo === 'sala') { const c = { hospital: '#dcebee', tienda: '#efe9da', casa: ['#e9d9bd', '#cfe0d8', '#e6cfc6'][z.w % 3], motor: '#cfd4d8', puerto: '#d3e2ea', aeropuerto: '#dfe3e6', laboratorio: '#d6e4ea' }[z.clase] ?? '#e9dfca', p = juntar(caja(z.w * S, 4.6, 0.5, c, ((z.w - 1) * S) / 2, 2.3, 0.6), caja(z.w * S, 0.4, 0.6, tono(c, 0.7), ((z.w - 1) * S) / 2, 0.2, 0.62), ...[0, z.w - 1].map((x) => caja(0.5, 4.6, z.h * S, tono(c, 0.93), x * S, 2.3, ((z.h - 1) * S) / 2)), caja(2.6, 0.05, 1.3, '#7a4a30', z.salidas.S.x * S, 0.03, (z.h - 1) * S)); if (z.clase) for (const x of z.clase === 'casa' ? [3, z.w - 4] : [3, z.w - 4]) p.add(caja(2.4, 1.6, 0.12, '#ffffff', x * S, 3, 0.86), caja(2.1, 1.35, 0.14, '#9fd0ea', x * S, 3, 0.87, { emissive: '#7ab4d8', emissiveIntensity: 0.7 })); g.add(fundir(p, true)); if (!z.clase) g.add(fundir(caja(4.6, 0.3, 2.6, '#8a5a3a', 7 * S, 0.02, 3 * S))); if (z.clase !== 'casa') { const t = texto(z.n.toUpperCase(), Math.min(11, z.w), 0.8, '#1d2230', '#ffd36b'); t.position.set(((z.w - 1) * S) / 2, 4.1, 0.92); g.add(t); } }
     if (z.mascota) { const m = huevon(z.mascota.id); m.scale.multiplyScalar(0.8); m.position.set(z.mascota.x * S, 0, z.mascota.y * S); g.add(m); Z.mascota = m; }
-    for (const l in z.salidas) { const s = z.salidas[l]; if (!z.def.sal?.[l]) continue; const azul = z.tipo === 'ciudad', w = 5.4, t = texto(this.estado.cartel(z, l), w, 1.15, azul ? '#1f5fae' : '#f4f1e6', azul ? '#ffffff' : '#22262c'), p = new T.Group(), v = 'NS'.includes(s.dir), des = 2.7 * S; t.position.set(0, 4.3, 0.1); p.add(t, fundir(juntar(caja(w + 0.1, 1.25, 0.1, '#8b9197', 0, 4.3, 0), ...[-2.3, 2.3].map((x) => tubo(0.07, 0.08, 4.8, '#8b9197', x, 2.4, -0.05, CHAPA))))); const [i, j] = { N: [0, 1], S: [0, -1], E: [-1, 0], O: [1, 0] }[s.dir]; p.position.set((s.x + i * 4) * S + (v ? des + 2 : 0), 0, (s.y + j * 4) * S - (v ? 0 : des + 1)); p.rotation.y = { N: 0, S: Math.PI, E: -Math.PI / 2, O: Math.PI / 2 }[s.dir]; g.add(p); }
+    for (const l in z.salidas) { const s = z.salidas[l]; if (!z.def.sal?.[l]) continue; const azul = z.tipo === 'ciudad', w = 5.4, t = texto(this.estado.cartel(z, l), w, 1.15, azul ? '#1f5fae' : '#f4f1e6', azul ? '#ffffff' : '#22262c'), p = new T.Group(), v = 'NS'.includes(s.dir), des = 2.7 * S; t.position.set(0, 4.3, 0.1); const dorso = texto(z.n, w, 1.15, azul ? '#f4f1e6' : '#1f5fae', azul ? '#22262c' : '#ffffff'); dorso.position.set(0, 4.3, -0.1); dorso.rotation.y = Math.PI; dorso.userData.suyo = t.userData.suyo = true; p.add(t, dorso, fundir(juntar(caja(w + 0.1, 1.25, 0.1, '#8b9197', 0, 4.3, 0), ...[-2.3, 2.3].map((x) => tubo(0.07, 0.08, 4.8, '#8b9197', x, 2.4, -0.05, CHAPA))))); const [i, j] = { N: [0, 1], S: [0, -1], E: [-1, 0], O: [1, 0] }[s.dir]; p.position.set((s.x + i * 4) * S + (v ? des + 2 : 0), 0, (s.y + j * 4) * S - (v ? 0 : des + 1)); p.rotation.y = { N: 0, S: Math.PI, E: -Math.PI / 2, O: Math.PI / 2 }[s.dir]; g.add(p); }
     for (const t of z.tesoros) if (!this.estado.cogido(t.id)) { const b = fundir(MONUMENTOS.bulto()); b.position.set(t.x * S, 0, t.y * S); g.add(b); this.tesoros.set(t.id, b); }
     for (const p of z.gente) { if (this.estado.visible(p)) { this.sacar(p, this.estado.aspecto(p), g); Z.ids.push(p.id); if (!await respira()) return ok(); } }
     if (z.leyenda && !this.estado.cogido(`ley-${z.id}`)) { Z.ley = huevon(z.leyenda.id); Z.ley.position.set(z.leyenda.x * S, 0, z.leyenda.y * S); g.add(Z.ley); }
@@ -236,7 +237,7 @@ export class Escena {
     if (this.modo === 'mundo' && this.mundo && this.z) this.cuadroMundo(dt, t); else if (this.arena) this.cuadroArena(dt, t);
     const esc = this.modo === 'mundo' ? this.mundo : this.arena; if (!esc || (this.modo === 'mundo' && !this.z)) return;
     if (this.modo === 'arena') { const H = esc.userData.H; if (H) this.r.toneMappingExposure = H.exp; }
-    if (this.pulido) this.pulido.render(esc, this.camara, this.modo === 'mundo' ? 32 : 12); else this.r.render(esc, this.camara);
+    if (this.pulido) this.pulido.render(esc, this.camara, this.modo === 'mundo' ? 52 : 14); else this.r.render(esc, this.camara);
     this.media = this.media * 0.97 + dt * 0.03;
     if (++this.n > 100 && this.media > 0.036 && (this.calidad || this.pulido)) { this.n = 0; if (this.pulido) { this.pulido.soltar(); this.pulido = null; } else { this.calidad--; if (this.calidad === 1) { if (this.solMundo) this.solMundo.castShadow = false; } else this.medir(); } }
   }
@@ -275,8 +276,8 @@ export class Escena {
   pared(gx, gy, alto) { for (const Z of this.zonas.values()) { if (Z.z.tipo === 'sala') continue; const x = gx - Z.off.x, y = gy - Z.off.y; if (x < -20 || y < -20 || x > Z.z.w + 20 || y > Z.z.h + 20) continue; for (const c of Z.casas) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && y > c.y0 - 0.3 && y < c.y1 + 0.3 && alto < c.alto) return true; } return false; }
   // césped corto, solo alrededor del jugador
   segar(p) {
-    if (!this.cesp.visible) return; const R = this.calidad > 1 ? 15 : 10, cx = Math.round((p.x - Math.sin(this.giro) * 9) / S), cy = Math.round((p.z - Math.cos(this.giro) * 9) / S), k = `${cx >> 1},${cy >> 1},${R},${this.zonas.size}`; if (this.cespK === k) return; this.cespK = k;
-    const q = new T.Object3D(), c = new T.Color(); let n = 0; for (let y = cy - R; y <= cy + R && n < 1500; y++) for (let x = cx - R; x <= cx + R && n < 1500; x++) { const Z = this.estado.casilla(x, y); if (!Z || Z[1] !== '.') continue; const v = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 100 / 100; for (let j = 0; j < (this.calidad > 1 ? 2 : 1) && n < 1500; j++) { q.position.set((x + (v - 0.5) * 0.4 + j * 0.42) * S, 0, (y + (0.5 - v) * 0.4 + j * 0.36) * S); q.rotation.y = v * 6.3 + j; q.scale.set(1, 0.7 + v * 0.75, 1); q.updateMatrix(); this.cesp.setMatrixAt(n, q.matrix); this.cesp.setColorAt(n, c.set(base0(Z[0])).multiplyScalar(1.02 + v * 0.45)); n++; } }
+    if (!this.cesp.visible) return; const R = this.calidad > 1 && !this.movil ? 15 : 9, cx = Math.round((p.x - Math.sin(this.giro) * 9) / S), cy = Math.round((p.z - Math.cos(this.giro) * 9) / S), k = `${cx >> 1},${cy >> 1},${R},${this.zonas.size}`; if (this.cespK === k) return; this.cespK = k;
+    const q = new T.Object3D(), c = new T.Color(); let n = 0; for (let y = cy - R; y <= cy + R && n < 1500; y++) for (let x = cx - R; x <= cx + R && n < 1500; x++) { const Z = this.estado.casilla(x, y); if (!Z || Z[1] !== '.') continue; const v = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 100 / 100; for (let j = 0; j < (this.calidad > 1 && !this.movil ? 2 : 1) && n < 1500; j++) { q.position.set((x + (v - 0.5) * 0.4 + j * 0.42) * S, 0, (y + (0.5 - v) * 0.4 + j * 0.36) * S); q.rotation.y = v * 6.3 + j; q.scale.set(1, 0.7 + v * 0.75, 1); q.updateMatrix(); this.cesp.setMatrixAt(n, q.matrix); this.cesp.setColorAt(n, c.set(base0(Z[0])).multiplyScalar(1.02 + v * 0.45)); n++; } }
     this.cesp.count = n; this.cesp.instanceMatrix.needsUpdate = true; if (this.cesp.instanceColor) this.cesp.instanceColor.needsUpdate = true;
   }
 
@@ -294,6 +295,11 @@ export class Escena {
     for (let k = 0; k < 9; k++) { const a = -2.9 + k * 0.36, o = bola(7 + az() * 5, tono(base, 0.62 + az() * 0.2), Math.cos(a) * 36, -2.6, Math.sin(a) * 36); o.scale.y = 0.62; if (z.tipo !== 'sala') deco.add(o); }
     if (z.tipo === 'sala') deco.add(caja(60, 12, 1, '#5a3a34', 0, 6, -15), caja(60, 1, 1.4, '#c9a45a', 0, 0.5, -14.6));
     e.add(fundir(deco, true));
+    if (z.tipo !== 'sala' && !z.oscuro) { const b = new T.Mesh(new T.SphereGeometry(110, 36, 20), new T.MeshBasicMaterial({ map: cielo(clave), side: T.DoubleSide, fog: false, depthWrite: false, toneMapped: false })); b.rotation.y = 2.2; b.renderOrder = -5; b.userData.fijo = false; e.add(b); }
+    if (z.tipo === 'ruta' && !BASE_SECA.includes(z.t[1][1])) { // el combate, en mitad del campo
+      const n = this.movil ? 420 : 900, q = new T.Object3D(), c0 = new T.Color(base0(z)), c = new T.Color(); for (const [geo, m, r0, r1] of [[CORTA, n, 0, 13], [MATA, this.movil ? 60 : 130, 6.2, 15]]) { const i = new T.InstancedMesh(geo, briznas, m); for (let k = 0; k < m; k++) { const a = az() * 6.3, d = r0 + Math.sqrt(az()) * (r1 - r0), x = Math.cos(a) * d, y = Math.sin(a) * d, cam = x < -1.5 && y > 3.4; q.position.set(x, cam && geo === MATA ? -5 : 0, y); q.rotation.y = a * 5; q.scale.set(1, 0.6 + az() * 0.7, 1); q.updateMatrix(); i.setMatrixAt(k, q.matrix); i.setColorAt(k, c.copy(c0).multiplyScalar(1.1 + az() * 0.5)); } i.receiveShadow = true; i.frustumCulled = false; i.userData.fijo = true; e.add(i); }
+      viento.uP.value.set(-50, 0, -50);
+    }
     this.lados = [null, null]; this.puesto = [[-2.5, 1.7], [2.5, -1.7]]; this.temblor = 0; this.cam = { p: new T.Vector3(-5.6, 3.7, 8.4), m: new T.Vector3(0.3, 1.05, -0.3) }; this.camV = { p: this.cam.p.clone(), m: this.cam.m.clone() }; this.libreCam = false;
     this.gestor = [aspecto, rivalA].map((a, i) => { if (!a) return null; const m = muneco(a); m.position.set(...(i ? [5.6, 0, -4.1] : [-5, 0, 3.9])); m.rotation.y = i ? -0.85 : 2.2; e.add(m); return m; });
     if (mio) this.poner(0, mio); if (suyo) this.poner(1, suyo);
@@ -364,6 +370,7 @@ export class Escena {
     await this.anima(1.1, (k) => { m.rotation.y = (1 - k) * (1 - k) * 14; m.scale.setScalar(s2 * Math.min(1, 0.5 + k * 0.7)); luz.intensity = 60 * (1 - k); }); m.rotation.y = 0;
   }
   cuadroArena(dt, t) {
+    viento.uT.value = t;
     for (const m of this.lados ?? []) if (m) mover(m, t);
     for (const m of this.gestor ?? []) if (m) animar(m, dt, t, m.userData.va ?? 0);
     for (const m of this.extras ?? []) if (m.userData.brazos) animar(m, dt, t, m.userData.va ?? 0); else if (m.userData.cuerpo) mover(m, t);

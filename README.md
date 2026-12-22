@@ -73,14 +73,15 @@ Usa [PeerJS](https://peerjs.com) y [Three.js](https://threejs.org) (licencia MIT
 
 ## Huevón
 
-Aventura en `huevon.html`: 121 huevones de cinco tipos, 31 zonas entre ciudades y autovías, ocho gimnasios y la Moncloa. La partida se guarda en el navegador. Para jugar con amigos: menú → Jugar con amigos.
+Aventura en `huevon.html`: 121 huevones de cinco tipos, un mundo abierto con 33 zonas entre ciudades, autovías e islas, edificios con interior, hospitales, vehículos, metro, ferri y avión, ocho gimnasios y la Moncloa. La partida se guarda en el navegador. Para jugar con amigos: menú → Jugar con amigos.
 
 | Archivo | Qué hace |
 |---|---|
 | `js/huevon/datos.js` | Tipos, ataques, especies, objetos y niveles |
 | `js/huevon/combate.js` | Las cuentas del combate, la captura y la experiencia |
 | `js/huevon/mundo.js` | Ciudades, rutas, líderes y gente |
-| `js/huevon/bicho.js`, `monumentos.js`, `escena.js` | Todo lo que se ve en 3D |
+| `js/huevon/bicho.js`, `monumentos.js`, `muebles.js`, `escena.js` | Todo lo que se ve en 3D |
+| `js/huevon/viajes.js` | Cinemáticas de metro, avión y ferri |
 | `js/huevon/juego.js` | Historia, menús, cinemáticas y combates en pantalla |
 | `js/huevon/red.js` | Conexión entre amigos |
 
