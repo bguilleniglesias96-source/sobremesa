@@ -101,7 +101,7 @@ function pantallaMenu() {
       <button class="boton oro" data-hacer="crear" data-juego="${f.id}">Crear sala</button></div></article>`).join('')}<article class="p-juego">
       <img src="img/huevon.webp" alt="Un huevo de oro, tres huevones y su entrenador" width="800" height="500">
       <div><h2>Huevón</h2><p>Recorre España por autovía, captura 121 huevones a cajazos y gana las medallas de los presidentes. Tiene su propia historia.</p><p class="nota">De 1 a 9 jugadores, cada uno con su partida guardada</p>
-      <a class="boton oro" href="huevon.html">Jugar</a></div></article></section>
+      <a class="boton oro" href="huevon.html" style="text-decoration:none">Jugar</a></div></article></section>
     <form class="hoja p-codigo" data-form="unirse">
       <label for="codigo">¿Te han pasado un código?</label>
       <div class="fila"><input class="campo codigo crece" id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false">
