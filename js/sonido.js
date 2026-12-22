@@ -80,6 +80,11 @@ export const EFECTOS = {
     for (let i = 0; i < 22; i++) ficha(c, s, t + 0.7 + i * azar(0.07, 0.1), 0.06);
   },
   fin(c, s, t) { [72, 69, 65].forEach((m, i) => nota(c, s, t + i * 0.17, { f: hz(m), vol: 0.2, dura: 0.6 })); },
+  pitos(c, s, t) { for (let i = 0; i < 9; i++) nota(c, s, t + i * 0.16 + azar(0, 0.05), { f: azar(1900, 2500), tipo: 'square', vol: 0.05, ataque: 0.01, dura: 0.1 }); for (let i = 0; i < 6; i++) soplo(c, s, t + i * 0.27, { f: 300, q: 1.5, vol: 0.5, dura: 0.12 }); },
+  susto(c, s, t) { [48, 51, 54, 57].forEach((m, i) => nota(c, s, t + i * 0.3, { f: hz(m), tipo: 'sawtooth', vol: 0.09, ataque: 0.03, dura: 0.28 })); },
+  silbido(c, s, t) { nota(c, s, t + 0.75, { f: 2100, hasta: 500, vol: 0.2, ataque: 0.05, dura: 0.75 }); [48, 51].forEach((m, i) => nota(c, s, t + i * 0.3, { f: hz(m), tipo: 'sawtooth', vol: 0.09, ataque: 0.03, dura: 0.28 })); },
+  porrazo(c, s, t) { nota(c, s, t, { f: 150, hasta: 42, vol: 0.8, ataque: 0.002, dura: 0.3 }); soplo(c, s, t, { f: 900, q: 0.4, vol: 0.8, dura: 0.12 }); [76, 83, 79, 86].forEach((m, i) => nota(c, s, t + 0.5 + i * 0.16, { f: hz(m), vol: 0.1, dura: 0.2 })); },
+  pum(c, s, t) { soplo(c, s, t, { f: 1500, q: 0.3, vol: 1, dura: 0.2 }); nota(c, s, t, { f: 210, hasta: 45, tipo: 'triangle', vol: 0.7, ataque: 0.001, dura: 0.22 }); [76, 83, 79].forEach((m, i) => nota(c, s, t + 0.6 + i * 0.16, { f: hz(m), vol: 0.1, dura: 0.2 })); },
   mensaje(c, s, t) { nota(c, s, t, { f: 520, hasta: 980, vol: 0.2, dura: 0.07 }); },
   entra(c, s, t) { [72, 79].forEach((m, i) => nota(c, s, t + i * 0.1, { f: hz(m), vol: 0.16, dura: 0.35 })); },
 };

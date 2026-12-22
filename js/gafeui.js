@@ -1,11 +1,12 @@
 // Pantalla de «El Gafe»: une el mundo 3D, los mandos, la votación y las misiones.
 import { Mundo3D, plano } from './gafe3d.js';
 import { ROPA } from './personaje.js';
-import { MAPAS, mover, solidos } from './mapas.js';
+import { MAPAS, conCorte, mover, solidos } from './mapas.js';
 import { ALCANCE, CERCA, VELOCIDAD } from './gafe.js';
 import { abrirMision, cerrarMision, hayMision } from './misiones.js';
 import { abrirChat, colocar, hayBocadillos, mostrarBocadillo } from './chat.js';
 import { decir } from './frases.js';
+import { TITULOS } from './cine.js';
 import { tocar, vibrar } from './sonido.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -17,6 +18,14 @@ const OFICIO = {
   portera: ['Portera de la finca', 'Te enteras de todo: cuando alguien cae, oyes por dónde ha sido.'],
 };
 
+// Lo que el gafe puede montar desde su mapa: [emoji, nombre, qué hace]
+const PUTADAS = {
+  apagon: ['🔌', 'Apagón', 'Los vecinos se quedan a oscuras 14 s'],
+  huelga: ['✊', 'Huelga general', 'Nadie puede hacer misiones en 15 s'],
+  campana: ['🗳️', 'Campaña electoral', 'Propaganda por todas partes: 16 s sin mapa ni flechas'],
+};
+const PROPAGANDA = ['¡VÓTAME!', 'AHORA SÍ QUE SÍ', 'PROMETO PROMETER', 'MÁS ROTONDAS', 'YO NO FUI', 'EL CAMBIO DEL CAMBIO', 'CROQUETAS GRATIS', 'LO HAREMOS (YA VEREMOS)', 'MENOS LUNES'];
+
 export class PantallaGafe {
   constructor(raiz, { enviar, barra }) {
     this.enviar = enviar;
@@ -25,10 +34,11 @@ export class PantallaGafe {
       <div class="g3d" aria-label="Mapa del barrio"></div><div class="g-nombres"></div>
       <div class="barra">${barra}</div>
       <section class="g-tareas" aria-label="Misiones"><button class="g-progreso" data-g="tareas" aria-expanded="false"><span class="g-relleno"></span><b></b></button><ol></ol></section>
-      <canvas class="g-mini" role="img" aria-label="Plano del barrio"></canvas>
+      <div class="g-plano"><canvas class="g-mini" role="img" aria-label="Plano del barrio"></canvas><div class="g-cortes"></div><div class="g-sabo"></div></div>
       <div class="g-palanca"><i></i></div>
       <div class="g-acciones"></div>
-      <div class="g-noche" hidden></div><p class="g-nota" role="status"></p>
+      <div class="g-noche" hidden></div><div class="g-propaganda" aria-hidden="true" hidden>${Array.from({ length: 22 }, (_, k) => `<span style="left:${(k * 37) % 92}%;--y:${((k * 53) % 100) / 100};animation-delay:${-(k * 0.61) % 4}s;rotate:${((k * 29) % 40) - 20}deg">${PROPAGANDA[k % PROPAGANDA.length]}</span>`).join('')}</div>
+      <p class="g-nota" role="status"></p><div class="g-cine" hidden><p></p></div>
       <div class="g-panel" hidden></div>
     </main>`;
     this.q = (s) => raiz.querySelector(s);
@@ -61,7 +71,7 @@ export class PantallaGafe {
       const k = e.key.toLowerCase();
       if (MAPA_TECLAS[k] && !hayMision()) { this.teclas.add(MAPA_TECLAS[k]); e.preventDefault(); }
       if (e.repeat || hayMision() || e.target.closest?.('button')) return;
-      const cuales = { e: ['reanimar', 'denunciar', 'mision'], ' ': ['reanimar', 'denunciar', 'mision'], q: ['gafar', 'inspeccionar'], f: ['metro'], r: ['apagon', 'urgencia'] }[k];
+      const cuales = { e: ['reanimar', 'denunciar', 'mision'], ' ': ['reanimar', 'denunciar', 'mision'], q: ['gafar', 'inspeccionar'], f: ['metro'], r: ['sabotear', 'urgencia'] }[k];
       const b = cuales?.map((g) => this.q(`.g-acciones [data-g="${g}"]:not(:disabled)`)).find(Boolean);
       if (b) { e.preventDefault(); this.hacer(b.dataset.g, b); }
     };
@@ -100,12 +110,34 @@ export class PantallaGafe {
       pal.firstElementChild.style.transform = '';
     };
     this.raiz.onclick = (e) => { const b = e.target.closest('[data-g]'); if (b && !b.disabled) this.hacer(b.dataset.g, b); };
-    this.q('.g-mini').onclick = () => this.q('.g-mini').classList.toggle('grande');
+    this.q('.g-mini').onclick = () => this.abrirMapa();
+  }
+
+  abrirMapa(si = !this.q('.g-plano').classList.contains('grande')) {
+    this.q('.g-plano').classList.toggle('grande', si);
+    this.pintarSabotajes();
+  }
+  // Con el mapa abierto, el gafe elige qué montar y en qué calle.
+  pintarSabotajes() {
+    const p = this.v.partida;
+    const puede = p.papel === 'gafe' && p.vivo && p.fase === 'calle' && this.q('.g-plano').classList.contains('grande');
+    const s = Math.ceil((this.saboListo - Date.now()) / 1000);
+    const no = s > 0 ? 'disabled' : '';
+    const [x0, z0, x1, z1] = MAPAS[p.mapa].limites;
+    const cortes = puede ? MAPAS[p.mapa].cortes.map(([n, a, b, c, d], k) => `<button data-g="sabotaje" data-t="mani" data-k="${k}" ${no} title="Manifestación en ${esc(n)}" aria-label="Manifestación en ${esc(n)}" style="left:${(((a + c) / 2 - x0) / (x1 - x0)) * 100}%;top:${(((b + d) / 2 - z0) / (z1 - z0)) * 100}%">📢</button>`).join('') : '';
+    const lista = puede ? `<p>${s > 0 ? `Puedes volver a liarla en ${s} s.` : 'Toca un 📢 del mapa para cortar esa calle con una manifestación contra el Gobierno, o elige:'}</p>
+      <div>${Object.entries(PUTADAS).map(([t, [e, n, q]]) => `<button data-g="sabotaje" data-t="${t}" ${no}><b>${e} ${n}</b><span>${q}</span></button>`).join('')}</div>` : '';
+    if (cortes + lista === this.htmlSabo) return;
+    this.htmlSabo = cortes + lista;
+    this.q('.g-cortes').innerHTML = cortes;
+    this.q('.g-sabo').innerHTML = lista;
   }
 
   hacer(que, b) {
     const p = this.v.partida;
-    if (que === 'tareas') {
+    if (que === 'sabotear') this.abrirMapa();
+    else if (que === 'sabotaje') { this.enviar({ tipo: 'sabotaje', t: b.dataset.t, k: Number(b.dataset.k) || 0 }); this.abrirMapa(false); }
+    else if (que === 'tareas') {
       const s = this.q('.g-tareas').classList.toggle('abierta');
       this.q('.g-progreso').setAttribute('aria-expanded', s);
     } else if (que === 'mision') {
@@ -116,7 +148,7 @@ export class PantallaGafe {
     } else if (que === 'gafar') { this.enviar({ tipo: 'gafar', a: this.presa }); vibrar(60); }
     else if (que === 'inspeccionar') this.enviar({ tipo: que, a: this.vecino });
     else if (que === 'voto') { this.enviar({ tipo: 'voto', a: b.dataset.id || null }); }
-    else if (['denunciar', 'metro', 'urgencia', 'reanimar', 'apagon'].includes(que)) this.enviar({ tipo: que });
+    else if (['denunciar', 'metro', 'urgencia', 'reanimar'].includes(que)) this.enviar({ tipo: que });
     else if (['empezar', 'sala'].includes(que)) this.enviar({ tipo: que });
   }
 
@@ -135,18 +167,37 @@ export class PantallaGafe {
       this.salto = -1;
       this.cartaHasta = Date.now() + 7500;
       this.avisoVisto = 0;
+      this.muerteVista = 0;
+      this.finCine();
+      this.saboVisto = '';
+      this.abrirMapa(false);
       this.fondoMini = null;
       this.dibujarMini();
       this.hablado.clear();
       document.fonts?.ready.then(() => { this.fondoMini = null; });
     }
+    const M0 = MAPAS[p.mapa];
     this.hasta = p.quedan ? Date.now() + p.quedan : 0;
     this.listo = Date.now() + p.enfriar;
     this.oficioListo = Date.now() + p.oficioEspera;
-    this.apagonListo = Date.now() + p.apagonEspera;
-    const eraDeNoche = this.nocheHasta > Date.now();
-    this.nocheHasta = p.apagon ? Date.now() + p.apagon : 0;
-    if (p.apagon && !eraDeNoche) { this.nota('¡Apagón! Se ha ido la luz en el barrio.'); tocar('multa'); }
+    this.saboListo = Date.now() + p.saboEspera;
+    this.sabo = p.sabo ? { ...p.sabo, hasta: Date.now() + p.sabo.quedan } : null;
+    const cual = p.sabo ? `${p.sabo.t}${p.sabo.k}` : '';
+    if (cual !== this.saboVisto) {
+      this.saboVisto = cual;
+      const calle = p.sabo?.t === 'mani' ? M0.cortes[p.sabo.k] : null;
+      this.m3.manifestar(calle);
+      if (cual) {
+        this.nota({
+          apagon: '¡Apagón! Se ha ido la luz en el barrio. La compañía dice que está «en ello».',
+          mani: `Manifestación contra el Gobierno: cortan ${calle?.[0]}. Da un rodeo.`,
+          huelga: 'Huelga general: hasta que acabe, nadie hace misiones.',
+          campana: 'Empieza la campaña electoral. Buena suerte encontrando el mapa.',
+        }[p.sabo.t]);
+        tocar({ apagon: 'multa', mani: 'pitos', huelga: 'pitos', campana: 'uno' }[p.sabo.t]);
+      }
+    }
+    if (p.muerte && p.muerte.n > this.muerteVista) { this.muerteVista = p.muerte.n; this.empezarCine(p.muerte.arma); }
     if (p.aviso && p.aviso.n > this.avisoVisto) {
       this.avisoVisto = p.aviso.n;
       const x = p.aviso;
@@ -176,8 +227,32 @@ export class PantallaGafe {
       if (p.fase === 'calle') abrirChat(false);
       if (p.fase === 'fin') { const gano = (p.ganador === 'gafes') === (p.papel === 'gafe'); tocar(p.papel && gano ? 'gana' : 'fin'); }
     }
-    if (antes?.vivo && !p.vivo && p.fase !== 'reunion') { tocar('multa'); vibrar(300); cerrarMision(); }
     this.pintarPanel();
+  }
+
+  empezarCine(arma) {
+    cerrarMision();
+    this.suelta();
+    this.abrirMapa(false);
+    const dura = this.m3.rodar(arma, this.v.yo);
+    const c = this.q('.g-cine');
+    c.hidden = false;
+    c.classList.remove('dado');
+    this.raiz.firstElementChild.classList.add('rodando');
+    tocar(['maceta', 'piano'].includes(arma) ? 'silbido' : 'susto');
+    this.relojesCine = [
+      setTimeout(() => { c.classList.add('dado'); c.firstElementChild.textContent = TITULOS[arma] ?? 'Te han gafado'; tocar(arma === 'disparo' ? 'pum' : 'porrazo'); vibrar([220, 60, 120]); }, 1550),
+      setTimeout(() => this.finCine(), dura),
+    ];
+  }
+  finCine() {
+    this.relojesCine?.forEach(clearTimeout);
+    this.relojesCine = null;
+    const c = this.q('.g-cine');
+    c.hidden = true;
+    c.firstElementChild.textContent = '';
+    this.raiz.firstElementChild.classList.remove('rodando');
+    if (this.v) this.pintarPanel();
   }
 
   nota(t) {
@@ -219,7 +294,7 @@ export class PantallaGafe {
       const l = Math.hypot(dx, dz);
       if (l > 0.12) {
         const v = (VELOCIDAD * Math.min(1, l) * dt) / l;
-        [this.pos.x, this.pos.z] = mover(p.mapa, this.sol, this.pos.x, this.pos.z, dx * v, dz * v);
+        [this.pos.x, this.pos.z] = mover(p.mapa, this.sabo?.t === 'mani' && this.sabo.hasta > Date.now() && p.vivo && p.papel !== 'gafe' ? conCorte(this.sol, MAPAS[p.mapa].cortes[this.sabo.k].slice(1), this.pos.x, this.pos.z) : this.sol, this.pos.x, this.pos.z, dx * v, dz * v);
         this.pos.r = Math.atan2(dx, dz);
       }
     }
@@ -230,7 +305,11 @@ export class PantallaGafe {
     const foco = this.pos ?? (primero ? { x: primero[1], z: primero[2] } : { x: 0, z: 0 });
     this.m3.cuadro(dt, foco, yo);
     this.ponerNombres(lista);
-    const noche = this.nocheHasta > Date.now() && p.fase === 'calle';
+    const hay = (t) => this.sabo?.t === t && this.sabo.hasta > Date.now() && p.fase === 'calle';
+    const noche = hay('apagon');
+    const campana = hay('campana') && p.vivo && p.papel === 'vecino';
+    if (this.q('.g-propaganda').hidden === campana) { this.q('.g-propaganda').hidden = !campana; this.raiz.firstElementChild.classList.toggle('en-campana', campana); }
+    if (this.saboVisto && this.sabo && this.sabo.hasta < Date.now()) { this.m3.manifestar(null); this.sabo = null; }
     this.q('.g-noche').hidden = !noche || !p.vivo || p.papel === 'gafe';
     this.m3.oscurecer(noche);
     if (hayBocadillos()) colocar();
@@ -278,7 +357,8 @@ export class PantallaGafe {
     this.cercaMision = this.pendientes.find((i) => cerca(M.misiones[i].x, M.misiones[i].z, CERCA)) ?? null;
     const bs = [];
     const calle = p.fase === 'calle';
-    if (calle && this.cercaMision !== null) bs.push(['mision', 'Hacer misión', 'oro']);
+    const huelga = this.sabo?.t === 'huelga' ? Math.ceil((this.sabo.hasta - Date.now()) / 1000) : 0;
+    if (calle && this.cercaMision !== null) bs.push(['mision', huelga > 0 ? `En huelga (${huelga})` : 'Hacer misión', 'oro', huelga > 0]);
     if (calle && p.vivo) {
       const t = (hasta) => Math.ceil((hasta - Date.now()) / 1000);
       if (this.mund.e.some((e) => cerca(e[1], e[2], CERCA))) {
@@ -299,8 +379,8 @@ export class PantallaGafe {
         this.presa = presa?.[0];
         bs.push(['gafar', s > 0 ? `Gafar (${s})` : 'Gafar', 'pillar', s > 0 || !presa]);
         if (M.metro.some(([x, z]) => cerca(x, z, CERCA))) bs.push(['metro', 'Ir en metro', '']);
-        const n = t(this.apagonListo);
-        bs.push(['apagon', n > 0 ? `Apagón (${n})` : 'Apagón', '', n > 0]);
+        const n = t(this.saboListo);
+        bs.push(['sabotear', n > 0 ? `Sabotear (${n})` : 'Sabotear', '']);
       }
       if (p.urgencia && cerca(...M.salida, CERCA + 1)) bs.push(['urgencia', 'Convocar reunión', '']);
     }
@@ -327,6 +407,7 @@ export class PantallaGafe {
       if (r) r.textContent = `${Math.max(0, Math.ceil((this.hasta - ahora) / 1000))} s`;
     }
     if (this.cartaHasta && ahora > this.cartaHasta) { this.cartaHasta = 0; this.pintarPanel(); }
+    this.pintarSabotajes();
     this.dibujarMini();
   }
 
@@ -346,6 +427,7 @@ export class PantallaGafe {
       c.width = f.width;
       c.height = f.height;
       c.style.aspectRatio = `${x1 - x0} / ${z1 - z0}`;
+      this.q('.g-cortes').style.setProperty('--forma', `${x1 - x0} / ${z1 - z0}`);
     }
     const g = c.getContext('2d');
     g.drawImage(this.fondoMini, 0, 0);
@@ -358,12 +440,19 @@ export class PantallaGafe {
       g.strokeStyle = '#1b1411';
       g.stroke();
     };
+    if (this.sabo?.t === 'mani') {
+      const [, a, b, q, d] = m.cortes[this.sabo.k];
+      g.fillStyle = '#d3213a';
+      g.fillRect((a - x0) * E, (b - z0) * E, (q - a) * E, (d - b) * E);
+      g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect((a - x0) * E, (b - z0) * E, (q - a) * E, (d - b) * E);
+    }
     for (const i of this.pendientes ?? []) punto(m.misiones[i].x, m.misiones[i].z, 9, '#ffd23e');
     if (this.pos) punto(this.pos.x, this.pos.z, 11, '#ffffff');
   }
 
   pintarPanel() {
     const p = this.v.partida;
+    if (this.raiz.firstElementChild.classList.contains('rodando')) { this.q('.g-panel').hidden = true; return; }
     const panel = this.q('.g-panel');
     const cara = (id) => `<i class="g-cara" style="--c:${this.color(id)}"></i>`;
     let html = '';
@@ -394,7 +483,7 @@ export class PantallaGafe {
     } else if (this.cartaHasta) {
       clase = p.papel === 'gafe' ? 'carta-gafe' : 'carta-rol';
       const otros = p.gafes.filter((i) => i !== this.v.yo).map((i) => esc(this.nombre(i)));
-      html = p.papel === 'gafe' ? `<h2>Eres el gafe</h2><p>Acércate a alguien que esté solo y gáfalo: se irá al suelo. Puedes moverte en metro y provocar un apagón.${otros.length ? ` Tu cómplice es ${otros.join(' y ')}.` : ''}</p>`
+      html = p.papel === 'gafe' ? `<h2>Eres el gafe</h2><p>Acércate a alguien que esté solo y gáfalo: se irá al suelo. Puedes moverte en metro y, con «Sabotear», abrir el mapa para montar una manifestación, una huelga, un apagón o una campaña electoral.${otros.length ? ` Tu cómplice es ${otros.join(' y ')}.` : ''}</p>`
         : p.papel === 'vecino' ? `<h2>${p.oficio ? OFICIO[p.oficio][0] : 'Eres vecino'}</h2><p>${p.oficio ? OFICIO[p.oficio][1] : 'Sin oficio, pero con buen ojo.'} Haz tus misiones, marcadas en amarillo, y si ves a alguien en el suelo, da la voz.</p>`
           : '<h2>Estás mirando</h2><p>Juegas en la próxima partida.</p>';
     }
@@ -416,6 +505,7 @@ export class PantallaGafe {
     removeEventListener('resize', this.alMedir);
     cerrarMision();
     clearTimeout(this.relojNota);
+    this.relojesCine?.forEach(clearTimeout);
     this.m3?.cerrar();
     this.raiz.onclick = null;
   }

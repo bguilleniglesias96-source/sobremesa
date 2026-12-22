@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crearBaraja, nuevaPartida, actuar, multar, decidirBot, jugadorActual, vistaPartida } from '../js/ultima.js';
-import { POLITICOS, sacarNombre } from '../js/bots.js';
+import { FAMOSOS, sacarNombre } from '../js/bots.js';
 import { Sala } from '../js/sala.js';
 
 const c = (id, color, valor) => ({ id, color, valor });
@@ -144,9 +144,9 @@ test('la vista no enseña las cartas de los demás', () => {
 test('los nombres de bots no se repiten hasta agotar la lista', () => {
   const m = {};
   const almacen = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } };
-  const salidos = POLITICOS.map(() => sacarNombre([], almacen));
-  assert.equal(new Set(salidos).size, POLITICOS.length);
-  assert.ok(POLITICOS.includes(sacarNombre([], almacen)));
+  const salidos = FAMOSOS.map(() => sacarNombre([], almacen));
+  assert.equal(new Set(salidos).size, FAMOSOS.length);
+  assert.ok(FAMOSOS.includes(sacarNombre([], almacen)));
 });
 
 test('la sala: permisos del anfitrión, token secreto y partida completa con un ausente', async () => {

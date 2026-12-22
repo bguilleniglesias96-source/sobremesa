@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { MAPAS, Rejilla, libre, solidos } from '../js/mapas.js';
 import { Partida } from '../js/gafe.js';
 import { FRASES } from '../js/frases.js';
-import { POLITICOS } from '../js/bots.js';
+import { FAMOSOS } from '../js/bots.js';
+import { aspectoDeBot, limpiarAspecto } from '../js/personaje.js';
 
 const gente = (n, bot = true) => Array.from({ length: n }, (_, i) => ({ id: `j${i}`, bot }));
 
@@ -25,7 +26,7 @@ test('las partidas de bots acaban y ganan unos y otros', () => {
   let tiempo = 0;
   for (let i = 0; i < 90; i++) {
     let t = 0;
-    const p = new Partida({ mapa: Object.keys(MAPAS)[i % 3], jugadores: gente(5 + (i % 6)), ahora: 0 });
+    const p = new Partida({ mapa: Object.keys(MAPAS)[i % 4], jugadores: gente(5 + (i % 6)), ahora: 0 });
     while (!p.ganador && t < 3e6) { t += 200; p.tick(t); }
     assert.ok(p.ganador, 'no termina');
     g[p.ganador]++;
@@ -103,8 +104,30 @@ test('oficios: médico, Hacienda, técnico de metro y portera', () => {
   Object.assign(de('portera'), { x: mx, z: mz });
   assert.equal(p.accion(de('portera').id, { tipo: 'metro' }, 60300), false);
   assert.ok(p.accion(de('metro').id, { tipo: 'metro' }, 60300));
-  assert.ok(p.accion(g.id, { tipo: 'apagon' }, 60400));
-  assert.ok(p.vista(g.id, 60500).apagon > 0);
+});
+
+test('sabotajes: solo el gafe, con espera; la manifestación corta el paso y la huelga para las misiones', () => {
+  const p = new Partida({ mapa: 'sol', jugadores: gente(6, false), ahora: 0 });
+  const g = p.lista().find((j) => j.gafe);
+  const v = p.lista().find((j) => !j.gafe);
+  assert.equal(p.accion(v.id, { tipo: 'sabotaje', t: 'apagon' }, 60000), false);
+  assert.equal(p.accion(g.id, { tipo: 'sabotaje', t: 'mani', k: 99 }, 60000), false);
+  assert.ok(p.accion(g.id, { tipo: 'sabotaje', t: 'mani', k: 0 }, 60000));
+  assert.equal(p.accion(g.id, { tipo: 'sabotaje', t: 'huelga' }, 60100), false);
+  for (const j of [g, v]) Object.assign(j, { x: -11.5, z: -17, movido: 60000 });
+  p.accion(v.id, { tipo: 'mueve', x: -11.5, z: -18.2, r: 0, s: v.salto }, 60400);
+  assert.equal(v.z, -17);
+  p.accion(g.id, { tipo: 'mueve', x: -11.5, z: -18.2, r: 0, s: g.salto }, 60400);
+  assert.equal(g.z, -18.2);
+  assert.ok(p.accion(g.id, { tipo: 'sabotaje', t: 'huelga' }, 200000));
+  const mi = v.mis[0].i;
+  Object.assign(v, { x: MAPAS.sol.misiones[mi].x, z: MAPAS.sol.misiones[mi].z });
+  assert.equal(p.accion(v.id, { tipo: 'mision', i: mi }, 200100), false);
+  assert.ok(p.accion(v.id, { tipo: 'mision', i: mi }, 220000));
+});
+
+test('todos los bots tienen un aspecto válido y propio', () => {
+  for (const n of FAMOSOS) assert.deepEqual(limpiarAspecto(aspectoDeBot(n)), aspectoDeBot(n), n);
 });
 
 test('no se puede atravesar el mapa a saltos', () => {
@@ -118,7 +141,7 @@ test('no se puede atravesar el mapa a saltos', () => {
 
 test('todas las frases son de alguien de la lista de bots y caben en el chat', () => {
   for (const [n, l] of Object.entries(FRASES)) {
-    assert.ok(POLITICOS.includes(n), n);
+    assert.ok(FAMOSOS.includes(n), n);
     l.forEach((f) => assert.ok(f.length <= 120));
   }
 });

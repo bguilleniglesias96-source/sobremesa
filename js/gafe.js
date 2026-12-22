@@ -1,6 +1,6 @@
 // «El Gafe»: uno (o dos) traen mala suerte. A quien tocan se va al suelo.
 // Sin pantalla ni red. El tiempo entra como argumento para poder probarlo.
-import { MAPAS, Rejilla, libre, mover, solidos } from './mapas.js';
+import { MAPAS, Rejilla, conCorte, libre, mover, solidos } from './mapas.js';
 
 export const VELOCIDAD = 5.2;
 export const ALCANCE = 2.2;
@@ -10,8 +10,10 @@ export const OIDO = 9;
 const ENFRIAR = 30000;
 const INSPECCION = 25000;
 const BILLETE = 12000;
-const APAGON = 14000;
-const APAGON_ESPERA = 50000;
+const SABO_ESPERA = 40000;
+// Putadas que el gafe lanza desde su mapa, con su duración.
+export const SABOTAJES = { apagon: 14000, mani: 22000, huelga: 15000, campana: 16000 };
+export const ARMAS = ['pez', 'adoquin', 'disparo', 'maceta', 'jamon', 'piano', 'paella'];
 export const VISTA_A_OSCURAS = 6;
 // Oficios de los vecinos, uno de cada como mucho.
 export const OFICIOS = ['medico', 'hacienda', 'metro', 'portera'];
@@ -25,7 +27,7 @@ export class Partida {
     const m = MAPAS[mapa];
     Object.assign(this, {
       tipo: 'gafe', mapa, azar, orden: jugadores.map((j) => j.id), j: {}, cuerpos: [], fase: 'calle', hasta: 0,
-      votos: {}, votoBot: {}, motivo: null, resultado: null, ganador: null, sabidos: [], apagon: 0, apagonListo: ahora + APAGON_ESPERA * 0.6, antes: ahora, empezo: ahora,
+      votos: {}, votoBot: {}, motivo: null, resultado: null, ganador: null, sabidos: [], sabo: null, saboListo: ahora + SABO_ESPERA * 0.5, antes: ahora, empezo: ahora,
       rejilla: new Rejilla(mapa), solidos: solidos(mapa), m,
     });
     const barajar = (l) => l.map((v) => [azar(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
@@ -38,6 +40,9 @@ export class Partida {
     barajar(OFICIOS).slice(0, Math.max(1, vecinos.length - 1)).forEach((o, k) => { vecinos[k].oficio = o; });
     this.colocarTodos();
   }
+
+  hay(tipo, ahora) { return this.sabo?.t === tipo && ahora < this.sabo.hasta; }
+  corte(ahora) { return this.hay('mani', ahora) ? this.m.cortes[this.sabo.k].slice(1) : null; }
 
   // Nota privada para un jugador.
   avisar(j, aviso) { j.aviso = { ...aviso, n: (j.aviso?.n ?? 0) + 1 }; }
@@ -81,6 +86,8 @@ export class Partida {
       const dt = Math.min(1.5, (ahora - (j.movido || ahora - 200)) / 1000);
       j.movido = ahora;
       if (Math.hypot(x - j.x, z - j.z) > VELOCIDAD * dt * 1.5 + 1.2 || !libre(this.mapa, this.solidos, x, z, 0.3)) { j.salto++; return false; }
+      const corte = this.corte(ahora);
+      if (corte && !j.gafe && j.vivo && !libre(this.mapa, conCorte([], corte, j.x, j.z), x, z, 0.3)) { j.salto++; return false; }
       j.x = x;
       j.z = z;
       j.r = Number(a.r) || 0;
@@ -88,7 +95,7 @@ export class Partida {
     }
     if (a.tipo === 'mision') {
       const mi = j.mis.find((k) => k.i === a.i);
-      if (!mi || mi.ok || j.gafe || dist(j, this.m.misiones[a.i]) > CERCA + 1) return false;
+      if (this.hay('huelga', ahora) || !mi || mi.ok || j.gafe || dist(j, this.m.misiones[a.i]) > CERCA + 1) return false;
       mi.ok = true;
       this.comprobar();
       return true;
@@ -123,10 +130,12 @@ export class Partida {
       this.avisar(j, { t: 'renta', de: v.id, hechas: v.mis.filter((k) => k.ok).length, total: v.mis.length });
       return true;
     }
-    if (a.tipo === 'apagon') {
-      if (!j.gafe || ahora < this.apagonListo) return false;
-      this.apagon = ahora + APAGON;
-      this.apagonListo = ahora + APAGON_ESPERA;
+    if (a.tipo === 'sabotaje') {
+      if (!j.gafe || ahora < this.saboListo || !Object.hasOwn(SABOTAJES, a.t)) return false;
+      if (a.t === 'mani' && !this.m.cortes[a.k]) return false;
+      this.sabo = { t: a.t, k: a.t === 'mani' ? a.k : 0, hasta: ahora + SABOTAJES[a.t] };
+      this.saboListo = this.sabo.hasta + SABO_ESPERA;
+      this.corteBots = null;
       return true;
     }
     if (a.tipo === 'denunciar') {
@@ -149,6 +158,9 @@ export class Partida {
     if (!j.gafe || !v || v.gafe || !v.vivo || ahora < j.listo || dist(j, v) > ALCANCE + 0.6) return false;
     v.vivo = false;
     v.plan = null;
+    const armas = ARMAS.filter((x) => x !== this.arma);
+    this.arma = armas[Math.floor(this.azar() * armas.length)];
+    v.muerte = { n: (v.muerte?.n ?? 0) + 1, arma: this.arma };
     j.listo = ahora + ENFRIAR;
     this.cuerpos.push({ id: v.id, x: v.x, z: v.z, r: v.r });
     for (const w of this.vivos()) if (w !== j && dist(w, v) < 7) w.visto[j.id] = (w.visto[j.id] || 0) + 1;
@@ -160,7 +172,7 @@ export class Partida {
   }
 
   reunir(motivo, ahora) {
-    Object.assign(this, { fase: 'reunion', motivo, votos: {}, hasta: ahora + REUNION, cuerpos: [], votoBot: {}, apagon: 0 });
+    Object.assign(this, { fase: 'reunion', motivo, votos: {}, hasta: ahora + REUNION, cuerpos: [], votoBot: {}, sabo: null, corteBots: null });
     this.sabidos = this.lista().filter((j) => !j.vivo).map((j) => j.id);
     for (const j of this.vivos()) if (j.bot) {
       this.votoBot[j.id] = ahora + 9000 + this.azar() * 22000;
@@ -227,6 +239,7 @@ export class Partida {
       this.motivo = null;
       this.empezo = ahora;
       this.colocarTodos();
+      this.saboListo = ahora + SABO_ESPERA * 0.5;
       for (const j of this.lista()) { j.listo = ahora + ENFRIAR; j.visto = {}; }
       this.comprobar();
       return true;
@@ -239,14 +252,20 @@ export class Partida {
     return cambio;
   }
 
-  andar(j, x, z, dt) {
-    const campo = this.rejilla.campo(x, z);
+  andar(j, x, z, dt, ahora) {
+    const corte = j.vivo && !j.gafe ? this.corte(ahora) : null;
+    if (corte && this.corteBots?.k !== this.sabo.k) this.corteBots = { k: this.sabo.k, r: new Rejilla(this.mapa, corte) };
+    const dentro = corte && conCorte([], corte, j.x, j.z).length === 0;
+    const rejilla = corte && !dentro ? this.corteBots.r : this.rejilla;
+    const lista = corte ? conCorte(this.solidos, corte, j.x, j.z) : this.solidos;
+    const campo = rejilla.campo(x, z);
+    if (campo[rejilla.casilla(j.x, j.z)] < 0) return false; // calle cortada: toca esperar
     const falta = Math.hypot(x - j.x, z - j.z);
     if (falta < 0.9) return true;
-    const [px, pz] = falta < 1.6 ? [x, z] : this.rejilla.siguiente(j.x, j.z, campo);
+    const [px, pz] = falta < 1.6 ? [x, z] : rejilla.siguiente(j.x, j.z, campo);
     const d = Math.hypot(px - j.x, pz - j.z) || 1;
     const v = Math.min(VELOCIDAD * 0.86 * dt, d);
-    const [nx, nz] = mover(this.mapa, this.solidos, j.x, j.z, ((px - j.x) / d) * v, ((pz - j.z) / d) * v);
+    const [nx, nz] = mover(this.mapa, lista, j.x, j.z, ((px - j.x) / d) * v, ((pz - j.z) / d) * v);
     if (Math.hypot(nx - j.x, nz - j.z) < v * 0.1) { // atascado: al centro de su casilla
       const k = this.rejilla.casilla(j.x, j.z);
       j.x = this.rejilla.x0 + (k % this.rejilla.w) + 0.5;
@@ -278,13 +297,16 @@ export class Partida {
       // A mitad de partida, no haber hecho ninguna misión huele raro.
       if (v && this.accion(j.id, { tipo: 'inspeccionar', a: v.id }, ahora) && this.progreso() > 0.4 && !j.aviso.hechas) j.visto[v.id] = 1;
     }
-    if (j.vivo && j.gafe && ahora >= this.apagonListo && ahora >= j.listo && this.azar() < 0.004) return this.accion(j.id, { tipo: 'apagon' }, ahora);
+    if (j.vivo && j.gafe && ahora >= this.saboListo && this.azar() < 0.004) {
+      const t = Object.keys(SABOTAJES)[Math.floor(this.azar() * 4)];
+      return this.accion(j.id, { tipo: 'sabotaje', t, k: Math.floor(this.azar() * this.m.cortes.length) }, ahora);
+    }
     if (j.vivo && j.gafe && ahora >= j.listo) {
       const presas = this.vivos().filter((o) => !o.gafe && dist(o, j) < 10).sort((a, b) => dist(a, j) - dist(b, j));
       const p = presas[0];
       if (p && !this.vivos().some((o) => o !== p && o !== j && !o.gafe && dist(o, p) < 7)) {
         if (dist(p, j) < ALCANCE) { j.plan = null; return this.gafar(j, p, ahora); }
-        this.andar(j, p.x, p.z, dt);
+        this.andar(j, p.x, p.z, dt, ahora);
         return false;
       }
     }
@@ -296,10 +318,10 @@ export class Partida {
     }
     const mi = this.m.misiones[j.plan.i];
     if (!j.plan.desde) {
-      if (this.andar(j, mi.x + ((this.orden.indexOf(j.id) % 3) - 1) * 0.7, mi.z, dt)) j.plan.desde = ahora;
+      if (this.andar(j, mi.x + ((this.orden.indexOf(j.id) % 3) - 1) * 0.7, mi.z, dt, ahora)) j.plan.desde = ahora;
       return false;
     }
-    if (ahora - j.plan.desde < j.plan.tarda) return false;
+    if (ahora - j.plan.desde < j.plan.tarda || (j.plan.hace && this.hay('huelga', ahora))) return false;
     const { i, hace } = j.plan;
     j.plan = null;
     return hace ? this.accion(j.id, { tipo: 'mision', i }, ahora) : false;
@@ -328,7 +350,8 @@ export class Partida {
       caidos: fin ? this.lista().filter((o) => !o.vivo).map((o) => o.id) : this.sabidos,
       votado: this.fase === 'reunion' ? Object.keys(this.votos) : [], mio: this.votos[id] ?? null, haVotado: id in this.votos,
       oficio: j?.oficio ?? null, usado: !!j?.usado, oficioEspera: j ? Math.max(0, j.oficioListo - ahora) : 0, aviso: j?.aviso ?? null,
-      apagon: Math.max(0, this.apagon - ahora), apagonEspera: j?.gafe ? Math.max(0, this.apagonListo - ahora) : 0,
+      sabo: this.sabo && ahora < this.sabo.hasta ? { t: this.sabo.t, k: this.sabo.k, quedan: this.sabo.hasta - ahora } : null,
+      saboEspera: j?.gafe ? Math.max(0, this.saboListo - ahora) : 0, muerte: j?.muerte ?? null,
       resultado: this.resultado,
     };
   }
@@ -337,7 +360,7 @@ export class Partida {
   mundo(id, ahora = Date.now()) {
     const j = this.j[id];
     const todo = !j || !j.vivo;
-    const lejos = ahora < this.apagon && !j?.gafe ? VISTA_A_OSCURAS : VISTA;
+    const lejos = this.hay('apagon', ahora) && !j?.gafe ? VISTA_A_OSCURAS : VISTA;
     const ve = (o) => (todo || dist(o, j) < lejos);
     return {
       s: j?.salto ?? 0, x: j ? red(j.x) : null, z: j ? red(j.z) : null,

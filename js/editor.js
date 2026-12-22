@@ -1,8 +1,8 @@
 // Editor de personaje. Se abre desde la portada y desde la sala.
-import { EXTRAS, PANTALON, PEINADOS, PELO, PIEL, ROPA, aspectoAlAzar, limpiarAspecto } from './personaje.js';
+import { ESTILOS, EXTRAS, PANTALON, PEINADOS, PELO, PIEL, ROPA, aspectoAlAzar, limpiarAspecto } from './personaje.js';
 
 const COLORES = [['piel', 'Piel', PIEL], ['pelo', 'Color de pelo', PELO], ['ropa', 'Ropa', ROPA], ['pantalon', 'Pantalón o zapatos', PANTALON]];
-const LISTAS = [['cuerpo', 'Cuerpo', ['Hombre', 'Mujer']], ['peinado', 'Peinado', PEINADOS], ['extra', 'Detalle', EXTRAS]];
+const LISTAS = [['cuerpo', 'Cuerpo', ['Hombre', 'Mujer']], ['estilo', 'Estilo', ESTILOS], ['peinado', 'Peinado', PEINADOS], ['extra', 'Detalle', EXTRAS]];
 
 export function abrirEditor(aspecto, alGuardar) {
   let a = limpiarAspecto(aspecto);
@@ -14,7 +14,7 @@ export function abrirEditor(aspecto, alGuardar) {
     `<button type="button" data-k="${k}" data-v="${i}" ${color ? `style="--c:${v}" aria-label="${t} ${i + 1}"` : ''}>${color ? '' : v}</button>`).join('')}</div></fieldset>`;
   d.innerHTML = `<div class="e-vista" aria-hidden="true"></div>
     <div class="e-mandos"><h2 id="t-editor">Tu personaje</h2>
-      ${grupo(LISTAS[0])}${grupo(COLORES[0], true)}${grupo(LISTAS[1])}${COLORES.slice(1).map((g) => grupo(g, true)).join('')}${grupo(LISTAS[2])}</div>
+      ${grupo(LISTAS[0])}${grupo(COLORES[0], true)}${grupo(LISTAS[2])}${COLORES.slice(1).map((g) => grupo(g, true)).join('')}${grupo(LISTAS[1])}${grupo(LISTAS[3])}</div>
     <div class="e-pie"><button type="button" class="boton" data-azar>Al azar</button><button type="button" class="boton oro" data-listo>Guardar</button></div>`;
   document.body.append(d);
   const pintar = () => {

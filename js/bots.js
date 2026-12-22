@@ -16,16 +16,23 @@ export const POLITICOS = [
   'Alberto Garzón', 'Miguel Ángel Revilla',
 ];
 
+export const TELE = [
+  'Silvia Intxaurrondo', 'Matías Prats', 'Pablo Motos', 'El Gran Wyoming', 'David Broncano', 'Iker Jiménez',
+  'Anne Igartiburu', 'Belén Esteban', 'Mercedes Milá', 'Ana Rosa Quintana', 'Jorge Javier Vázquez',
+  'Karlos Arguiñano', 'Jordi Hurtado', 'Alberto Chicote', 'Carlos Sobera', 'Susanna Griso',
+];
+export const FAMOSOS = [...POLITICOS, ...TELE];
+
 const CLAVE = 'sobremesa.bots';
 
 // Saca un nombre al azar y no lo repite hasta que hayan salido todos.
 export function sacarNombre(ocupados = [], almacen = globalThis.localStorage, azar = Math.random) {
   let usados = [];
   try { usados = JSON.parse(almacen.getItem(CLAVE)) || []; } catch { /* sin memoria */ }
-  let libres = POLITICOS.filter((n) => !usados.includes(n) && !ocupados.includes(n));
+  let libres = FAMOSOS.filter((n) => !usados.includes(n) && !ocupados.includes(n));
   if (!libres.length) {
     usados = [];
-    libres = POLITICOS.filter((n) => !ocupados.includes(n));
+    libres = FAMOSOS.filter((n) => !ocupados.includes(n));
   }
   // Salen más a menudo quienes tienen una frase conocida.
   const conFrase = libres.filter(tieneFrase);

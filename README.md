@@ -9,7 +9,7 @@ Juegos de cartas para jugar con amigos desde el navegador, cada uno en su móvil
 1. Escribe tu nombre.
 2. Elige un juego y crea una partida, o únete con un código.
 3. Pulsa **Invitar a amigos** y pasa el enlace.
-4. Si eres el anfitrión, puedes añadir bots. Llevan nombres de políticos españoles al azar.
+4. Si eres el anfitrión, puedes añadir bots. Llevan nombres de políticos y presentadores de televisión al azar, con un aspecto de caricatura parecido.
 
 Quien llegue con la partida empezada mira y juega en la siguiente ronda.
 
@@ -18,16 +18,16 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 ## Juegos
 
 - **La Última** (2 a 8): quédate sin cartas antes que nadie y di «¡Uno!» cuando te quede una.
-- **El Gafe** (4 a 10): un barrio de Madrid en 3D, diez misiones por mapa y alguien que trae mala suerte.
+- **El Gafe** (4 a 10): un barrio de Madrid o la playa de Valencia en 3D, diez misiones por mapa y alguien que trae mala suerte.
 
 ## Reglas de El Gafe
 
-- El anfitrión elige barrio (Sol, Nuevos Ministerios o Atocha) y cuántas misiones hace cada persona.
+- El anfitrión elige barrio (Sol, Nuevos Ministerios, Atocha o Valencia) y cuántas misiones hace cada persona.
 - Los **vecinos** hacen misiones. Ganan si las acaban todas o si descubren a los gafes.
-- El **gafe** (dos a partir de 8 jugadores) tumba a quien pilla solo, puede moverse en metro y provocar un apagón. Gana cuando quedan tantos gafes como vecinos.
+- El **gafe** (dos a partir de 8 jugadores) tumba a quien pilla solo, puede moverse en metro y sabotear desde su mapa: manifestación que corta una calle, huelga general, apagón o campaña electoral. Gana cuando quedan tantos gafes como vecinos.
 - Quien encuentra a alguien en el suelo da la voz, se habla y se vota. Cada persona puede convocar además una reunión desde el punto de salida.
 - Algunos vecinos tienen **oficio**: el médico de la Seguridad Social levanta a alguien una vez, el inspector de Hacienda mira cuántas misiones ha hecho otra persona, el técnico de Metro viaja entre bocas y la portera oye por dónde ha caído alguien.
-- En la calle solo te oye quien está cerca. Quien ha caído sigue haciendo sus misiones.
+- En la calle solo te oye quien está cerca. Quien cae ve una escena corta de cómo ha sido, sin saber quién, y sigue haciendo sus misiones.
 - Mandos: palanca táctil o WASD / flechas; E, Q, F y R para los botones de acción.
 - Cada persona puede cambiar su personaje: cuerpo, piel, pelo, peinado, ropa y detalles.
 
@@ -48,9 +48,11 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 | `js/red.js` | Conexión entre jugadores (WebRTC con PeerJS) |
 | `js/bots.js` | Lista de nombres de los bots |
 | `js/gafe.js` | Reglas y bots de El Gafe |
-| `js/mapas.js` | Los tres barrios: edificios, calles y misiones |
+| `js/mapas.js` | Los cuatro mapas: edificios, calles y misiones |
 | `js/misiones.js` | Minijuegos de las misiones |
 | `js/gafe3d.js`, `js/gafeui.js` | Mundo en 3D y pantalla de El Gafe |
+| `js/barrio.js`, `js/muneco.js`, `js/materia.js` | Edificios y objetos, personajes, materiales y luz |
+| `js/cine.js` | Escenas cortas que ve quien cae |
 | `js/personaje.js`, `js/editor.js` | Aspecto de los personajes y su editor |
 | `js/frases.js` | Frases reales de los bots |
 | `js/app.js` | Portada, salas y mesa |
@@ -62,4 +64,4 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 
 Pruebas: `npm test` (Node 20 o posterior).
 
-Usa [PeerJS](https://peerjs.com) y [Three.js](https://threejs.org) (licencia MIT) y las tipografías [Gabarito](https://github.com/naipefoundry/gabarito) y Limelight (licencia OFL). Proyecto de aficionados, sin relación con ninguna marca de juegos ni con los comercios que aparecen. Los bots llevan nombres de políticos en tono de humor; sus frases son citas publicadas en prensa y no expresan nada más que eso.
+Usa [PeerJS](https://peerjs.com) y [Three.js](https://threejs.org) (licencia MIT) y las tipografías [Gabarito](https://github.com/naipefoundry/gabarito) y Limelight (licencia OFL). Proyecto de aficionados, sin relación con ninguna marca de juegos ni con los comercios que aparecen. Los bots llevan nombres de políticos y presentadores en tono de humor; sus frases son citas publicadas en prensa y no expresan nada más que eso.
