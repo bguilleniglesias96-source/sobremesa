@@ -17,6 +17,7 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 
 ## Juegos
 
+- **A Galope** (1 a 8): adopta un caballo de raza, cuídalo, pasea por una sierra en 3D y compite en saltos.
 - **La Última** (2 a 8): quédate sin cartas antes que nadie y di «¡Uno!» cuando te quede una.
 - **El Gafe** (4 a 10): un barrio de Madrid, Tres Cantos o la playa de Valencia en 3D, diez misiones por mapa y alguien que trae mala suerte.
 
@@ -104,3 +105,18 @@ El problema de los tres cuerpos, explicado jugando, en `trescuerpos.html`. Va en
 | `js/trescuerpos/juego.js` | Botones, laboratorio y reloj |
 
 Las distancias, los pesos y los días son inventados; la física es la de Newton.
+
+## A Galope
+
+Juego en `caballos.html`. Catorce razas reales con sus capas, cuidados (cepillo, ducha, cascos, comida, trucos), una sierra abierta de 900 × 900 m con diez sitios por descubrir, y concursos de salto en seis alturas contra rivales o contra amigos. La partida se guarda en el navegador. Para jugar juntos: cuadra → Amigos.
+
+| Archivo | Qué hace |
+|---|---|
+| `js/caballos/razas.js` | Razas, capas y caracteres |
+| `js/caballos/vida.js` | Necesidades, niveles, trucos, tienda y encargos |
+| `js/caballos/reglas.js` | Recorridos, faltas y clasificación |
+| `js/caballos/cuerpo.js`, `caballo.js`, `jinete.js` | Anatomía, esqueleto, pelaje y aires |
+| `js/caballos/sierra.js`, `mundo.js`, `pista.js` | Relieve y todo lo que se ve |
+| `js/caballos/juego.js`, `red.js` | El juego y la conexión entre amigos |
+
+La letra de los títulos es Caprasimo (licencia SIL OFL, en `vendor/caprasimo-LICENSE.txt`).

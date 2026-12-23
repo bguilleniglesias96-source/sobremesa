@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>A Galope: cuida, pasea y salta con tu caballo</title>
+<meta name="description" content="Adopta un caballo de raza, cuídalo, sal a la sierra y compite en saltos con tus amigos.">
+<meta name="theme-color" content="#1f4a3a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 4v12a9 9 0 0 0 18 0V4h-5v12a4 4 0 0 1-8 0V4z' fill='%23c98a2b' stroke='%235a3420' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/caballos.css">
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/caballos/juego.js"></script>
+</head>
+<body>
+<main id="lienzo"></main>
+<div id="palzona"></div>
+<div id="palanca"><i></i></div>
+<section id="ficha" hidden></section>
+<div id="arriba" hidden><span id="oro"></span><button id="bMenu" aria-label="Menú">Menú</button></div>
+<nav id="caja" hidden aria-label="Cuidados"></nav>
+<nav id="lado" hidden aria-label="Actividades"></nav>
+<section id="monta" hidden>
+  <div id="aire"></div><canvas id="mapa" width="150" height="150" aria-label="Mapa"></canvas>
+  <div id="concurso" hidden></div>
+  <button id="bBaja">Volver</button><button id="bSalta">Saltar</button>
+</section>
+<div id="gente"></div>
+<div id="pista"></div>
+<div id="cuenta" aria-live="assertive"></div>
+<div id="aviso" role="status"></div>
+<div id="ventana" hidden></div>
+<div id="portada"></div>
+<noscript>Para jugar necesitas activar JavaScript.</noscript>
+</body>
+</html>

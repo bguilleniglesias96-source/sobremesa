@@ -99,6 +99,10 @@ function pantallaMenu() {
       <img src="img/${f.id}.webp" alt="${f.alt}" width="800" height="500">
       <div><h2>${JUEGOS[f.id].nombre}</h2><p>${f.lema}</p><p class="nota">De ${JUEGOS[f.id].min} a ${JUEGOS[f.id].max} jugadores, con amigos o con bots</p>
       <button class="boton oro" data-hacer="crear" data-juego="${f.id}">Crear sala</button></div></article>`).join('')}<article class="p-juego">
+      <img src="img/galope.webp" alt="Un caballo castaño y su jinete saltando un obstáculo ante la sierra nevada" width="800" height="500">
+      <div><h2>A Galope</h2><p>Adopta un caballo de raza, cepíllalo, enséñale trucos, piérdete con él por la sierra y compite en saltos.</p><p class="nota">De 1 a 8 jugadores, cada uno con su caballo</p>
+      <a class="boton oro" href="caballos.html" style="text-decoration:none">Jugar</a></div></article>
+      <article class="p-juego">
       <img src="img/huevon.webp" alt="Un huevo de oro, tres huevones y su entrenador" width="800" height="500">
       <div><h2>Huevón</h2><p>Recorre España por autovía, captura 121 huevones a cajazos y gana las medallas de los presidentes. Tiene su propia historia.</p><p class="nota">De 1 a 9 jugadores, cada uno con su partida guardada</p>
       <a class="boton oro" href="huevon.html" style="text-decoration:none">Jugar</a></div></article><article class="p-juego">
