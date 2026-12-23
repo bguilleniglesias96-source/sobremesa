@@ -86,3 +86,21 @@ Aventura en `huevon.html`: 121 huevones de cinco tipos, un mundo abierto con 33 
 | `js/huevon/red.js` | Conexión entre amigos |
 
 Los presidentes solo dicen frases suyas recogidas en prensa o en el Diario de Sesiones; el resto son gestos.
+
+## Tres Cuerpos
+
+El problema de los tres cuerpos, explicado jugando, en `trescuerpos.html`. Va en línea recta: con dos cuerpos es fácil; luego vienen tres problemas, cada uno con sus soluciones para probar, y un laboratorio para montar tu propio trío.
+
+- **A. No hay fórmula:** calcular a pasitos, o que la tercera no pese.
+- **B. Un pelo lo cambia todo:** medir mejor, o lanzar 60 mundos a la vez.
+- **C. Casi siempre sale una despedida:** bailar en ocho, que mande una, o dos juntas y una lejos.
+
+| Archivo | Qué hace |
+|---|---|
+| `js/trescuerpos/fisica.js` | Gravedad de Newton y cálculo del movimiento |
+| `js/trescuerpos/mundos.js` | Los tríos de cada escena |
+| `js/trescuerpos/escena.js` | El tapete, las estrellas y las estelas en 3D |
+| `js/trescuerpos/pasos.js` | Los textos y el recorrido |
+| `js/trescuerpos/juego.js` | Botones, laboratorio y reloj |
+
+Las distancias, los pesos y los días son inventados; la física es la de Newton.

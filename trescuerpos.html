@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tres Cuerpos: el problema que no tiene fórmula</title>
+<meta name="description" content="El problema de los tres cuerpos, explicado jugando: tres problemas y siete soluciones que puedes probar.">
+<meta name="theme-color" content="#07090c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23062a20'/%3E%3Ccircle cx='10' cy='11' r='5' fill='%23ffc94d'/%3E%3Ccircle cx='22' cy='13' r='4' fill='%23ff4f6e'/%3E%3Ccircle cx='15' cy='23' r='3.4' fill='%235ccbff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/trescuerpos.css">
+<script type="module" src="js/trescuerpos/juego.js"></script>
+</head>
+<body class="en-portada">
+<main>
+  <section id="escenario">
+    <div id="lienzo"></div>
+    <nav id="camino" aria-label="Partes del juego" hidden></nav>
+    <p id="cartel" aria-hidden="true"></p>
+    <div id="mandos" hidden>
+      <span id="dia"></span>
+      <button id="bPausa">Pausa</button>
+      <button id="bRepite">Repetir</button>
+      <button id="bRapido" aria-pressed="false">Rápido</button>
+    </div>
+  </section>
+  <section id="panel" hidden></section>
+  <section id="portada">
+    <h1>Tres Cuerpos</h1>
+    <p>Dos estrellas se entienden solas. Mete una tercera y nadie sabe cómo acaba. Tres problemas y siete soluciones para probar con el dedo.</p>
+    <button class="boton oro" data-ir="0">Empezar</button>
+    <div class="abajo"><button class="enlace" data-ir="12">Ir al laboratorio</button><button class="enlace" id="bSonido">Sonido: sí</button><a class="enlace" href="./">Volver a Sobremesa</a></div>
+  </section>
+</main>
+<noscript>Para jugar necesitas activar JavaScript.</noscript>
+</body>
+</html>
