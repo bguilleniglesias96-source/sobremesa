@@ -47,3 +47,5 @@ h1, h2, h3 { font-family: Caprasimo, Georgia, serif; font-weight: 400; margin: 0
 @media (min-aspect-ratio: 115/100) { #ventana.abierta { place-items: center start; padding: 14px clamp(14px, 4vw, 56px); } #ventana.abierta .hoja { width: min(370px, 42vw); padding: 20px 22px; } #ventana.abierta #adop { grid-template-columns: 1fr; } #portada h1 { font-size: clamp(56px, 10vw, 140px); } #portada p { max-width: 24em; } }
 @media (max-height: 520px) { #ventana.abierta .hoja { padding: 13px 18px; } #ventana.abierta .hoja p { margin: 2px 0 7px; font-size: 14.5px; line-height: 1.25; } #ventana.abierta .b { padding: 10px 13px; } #ventana.abierta input { padding: 7px 11px; font-size: 17px; width: 100%; } #ventana.abierta .dotes { font-size: 13px; gap: 2px 10px; } #adop h2 { font-size: 24px !important; } }
 #cuenta .l { font-size: clamp(30px, 6vw, 58px); }
+body.monta #aviso { top: 118px; transform: translate(-50%, -260px); } body.monta #aviso.si { transform: translate(-50%, 0); }
+@media (max-aspect-ratio: 85/100) { #monta #aire { left: max(12px, env(safe-area-inset-left)); transform: none; } #lado .b { padding: 10px 11px; } }
