@@ -104,7 +104,7 @@ function pelambre(A, f, C, sem) {
   const M = new Mechas(), N = A.N, a = dado(`crin${sem}`), col = rgb(C.cabos), v = () => { const k = 0.82 + a() * 0.36; return col.map((q) => min(1, q * k)); }, c = A.cr, lado = 1;
   const enCresta = (t) => { const q = t * 5, k = min(4, Math.floor(q)), e = q - k; return [[0, mezcla(c[k][1], c[k + 1][1], e), mezcla(c[k][2], c[k + 1][2], e)], k, e]; };
   const n = 58; for (let i = 0; i < n; i++) { // crin al lado derecho, unas pocas al otro
-    const t = (i + a() * 0.8) / n, [q, k, e] = enCresta(t), s = a() < 0.16 && t < 0.5 ? -lado : lado, l = f.crin * (0.72 + a() * 0.4) * (0.75 + 0.35 * sin(t * PI)), b = N[`crin${e > 0.5 ? k + 1 : k}`], r = N[k < 2 ? 'cuello1' : k < 5 ? 'cuello2' : 'cabeza'], g = 0.052 * f.cuello * (1.35 - t * 0.6), pts = [];
+    const t = (i + a() * 0.8) / n, [q, k, e] = enCresta(t), s = a() < 0.16 && t < 0.5 ? -lado : lado, l = f.crin * (0.72 + a() * 0.4) * (0.75 + 0.35 * sin(t * PI)) * (s === lado ? 1 : 0.28), b = N[`crin${e > 0.5 ? k + 1 : k}`], r = N[k < 2 ? 'cuello1' : k < 5 ? 'cuello2' : 'cabeza'], g = 0.052 * f.cuello * (1.35 - t * 0.6), pts = [];
     for (let j = 0; j <= 6; j++) { const u = j / 6, y = q[1] + 0.028 * sin(min(1, u * 5) * PI) + 0.012 - l * u * u * 0.55 - l * u * 0.45, sep = s * (g * sin(min(1, u * 2.6) * PI * 0.5) * 1.25 + u * 0.05 * (1 + a() * 0.4) + 0.012 + l * u * 0.1); pts.push([sep, y, q[2] - 0.03 * u + (a() - 0.5) * 0.02 + l * u * 0.1]); }
     M.tira(pts, 0.085, [0, 0.35, 0.93], v(), (u) => { const w = suave(0.12, 0.6, u); return [[r, 1 - w], [b, w]]; });
   }
