@@ -17,6 +17,7 @@ La partida vive en el dispositivo del anfitrión: si cierra la página, se acaba
 
 ## Juegos
 
+- **Perihelio** (1 a 8): carrera de naves por la Tierra, Marte, Júpiter y Saturno, con asteroides de por medio.
 - **A Galope** (1 a 8): adopta un caballo de raza, cuídalo, pasea por una sierra en 3D y compite en saltos.
 - **La Última** (2 a 8): quédate sin cartas antes que nadie y di «¡Uno!» cuando te quede una.
 - **El Gafe** (4 a 10): un barrio de Madrid, Tres Cantos o la playa de Valencia en 3D, diez misiones por mapa y alguien que trae mala suerte.
@@ -120,3 +121,22 @@ Juego en `caballos.html`. Catorce razas reales con sus capas, cuidados (cepillo,
 | `js/caballos/juego.js`, `red.js` | El juego y la conexión entre amigos |
 
 La letra de los títulos es Caprasimo (licencia SIL OFL, en `vendor/caprasimo-LICENSE.txt`).
+
+## Perihelio
+
+Carrera de naves en `naves.html`. Cuatro sectores seguidos, o uno suelto: órbita baja entre chatarra espacial, Valles Marineris, los asteroides de Júpiter y los anillos de Saturno. Cuatro naves, ocho pinturas y hasta siete rivales. Para jugar juntos: Correr con amigos → Abrir sala → Invitar.
+
+- Las puertas recargan el turbo; fallar una quita empuje un momento. Ir pegado detrás de otra nave (rebufo) también da velocidad.
+- Los golpes gastan escudo, que se recupera, y casco, que no. Sin casco pierdes unos segundos y vuelves a la pista.
+- Las rocas pequeñas se rompen al chocar o a disparos; las medianas salen despedidas; las grandes mandan.
+- Teclado: flechas o WASD, espacio turbo, mayúsculas freno, F disparar, V cámara. También vale un mando.
+
+| Archivo | Qué hace |
+|---|---|
+| `js/naves/reglas.js` | Recorridos, vuelo, choques, rivales y clasificación |
+| `js/naves/espacio.js` | Planetas, cielo, rocas, cañón y puertas |
+| `js/naves/nave.js` | Las cuatro naves |
+| `js/naves/efectos.js` | Resplandor, chispas, estelas y el salto |
+| `js/naves/juego.js`, `red.js` | El juego y la conexión entre amigos |
+
+Las distancias y velocidades están encogidas para poder correr. Imágenes de Marte, Júpiter, Saturno y la Luna: [Solar System Scope](https://www.solarsystemscope.com/textures), licencia CC BY 4.0, reducidas y recomprimidas. Tierra: Blue Marble de la NASA; nubes: Natural Earth III de Tom Patterson; luces nocturnas y mares: ejemplos de Three.js. Tipografía Saira (licencia SIL OFL, en `vendor/saira-LICENSE.txt`).

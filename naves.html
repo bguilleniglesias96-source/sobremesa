@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Perihelio: carrera de naves por el sistema solar</title>
+<meta name="description" content="Corre con tus amigos por la Tierra, Marte, Júpiter y Saturno esquivando asteroides.">
+<meta name="theme-color" content="#070a12">
+<meta property="og:title" content="Perihelio"><meta property="og:description" content="Carrera de naves por cuatro planetas. Entra y corre."><meta property="og:image" content="https://bguilleniglesias96-source.github.io/sobremesa/img/perihelio.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070a12'/%3E%3Cellipse cx='16' cy='17' rx='12' ry='6' fill='none' stroke='%23eef0ea' stroke-width='2'/%3E%3Ccircle cx='11' cy='16' r='4' fill='%23ff6a2b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/naves.css">
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/naves/juego.js"></script>
+</head>
+<body>
+<main id="lienzo"></main>
+<div id="palzona"></div><div id="palanca"><i></i></div>
+<div id="gente"></div>
+<section id="hud" hidden>
+  <div id="ruta" aria-hidden="true"></div>
+  <div id="puesto"></div><div id="tiempo"></div>
+  <div id="puntoP" hidden><i></i><span></span></div>
+  <div id="panelV"><div class="v"><b id="vel">0,0</b><span>km/s</span></div>
+    <div class="bar" id="bEner"><span>Turbo</span><i></i></div><div class="bar" id="bEsc"><span>Escudo</span><i></i></div><div class="bar" id="bCas"><span>Casco</span><i></i></div></div>
+  <div id="rebufo" hidden>Rebufo</div><div id="borde" hidden>Vuelve a la pista</div><div id="verA" hidden></div>
+  <button id="bPausa" aria-label="Pausa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button><button id="bCam" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4z"/></svg></button>
+  <button id="bTurbo" class="tac">Turbo</button><button id="bFreno" class="tac">Freno</button><button id="bTiro" class="tac">Fuego</button>
+</section>
+<div id="dichos" aria-live="polite"></div>
+<div id="cuenta" aria-live="assertive"></div>
+<div id="portada"></div>
+<div id="ventana" hidden></div>
+<div id="aviso" role="status"></div>
+<noscript>Para jugar necesitas activar JavaScript.</noscript>
+</body>
+</html>
